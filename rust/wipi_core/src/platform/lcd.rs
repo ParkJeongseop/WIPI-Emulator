@@ -92,6 +92,7 @@ impl Screen for LcdPlatform {
     }
 }
 
+#[async_trait::async_trait]
 impl Platform for LcdPlatform {
     fn font(&self) -> &Font {
         self.inner.font()
@@ -131,6 +132,10 @@ impl Platform for LcdPlatform {
 
     fn vibrate(&self, duration_ms: u64, intensity: u8) {
         self.inner.vibrate(duration_ms, intensity)
+    }
+
+    async fn text_input(&self, initial: &str) -> Option<String> {
+        self.inner.text_input(initial).await
     }
 }
 

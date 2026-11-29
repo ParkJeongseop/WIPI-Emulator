@@ -134,6 +134,7 @@ impl MobilePlatform {
 /// 소유하는 동안에도 호스트(UI/테스트 하니스)가 화면 캡처에 접근할 수 있게 함
 pub struct SharedPlatform(pub std::sync::Arc<MobilePlatform>);
 
+#[async_trait::async_trait]
 impl Platform for SharedPlatform {
     fn font(&self) -> &Font {
         self.0.font()
@@ -165,8 +166,13 @@ impl Platform for SharedPlatform {
     fn vibrate(&self, duration_ms: u64, intensity: u8) {
         self.0.vibrate(duration_ms, intensity)
     }
+
+    async fn text_input(&self, initial: &str) -> Option<String> {
+        self.0.text_input(initial).await
+    }
 }
 
+#[async_trait::async_trait]
 impl Platform for MobilePlatform {
     fn font(&self) -> &Font {
         &self.font
@@ -215,6 +221,12 @@ impl Platform for MobilePlatform {
     fn vibrate(&self, duration_ms: u64, intensity: u8) {
         tracing::info!("vibrate({duration_ms}ms, {intensity}%)");
         *self.vibration.lock().unwrap() = Some(VibrationRequest { duration_ms, intensity });
+    }
+
+    // The host has no text entry dialog yet: text is typed on the keypad, as on the handset.
+    async fn text_input(&self, initial: &str) -> Option<String> {
+        tracing::debug!("text_input({initial:?}): no host text entry");
+        None
     }
 }
 

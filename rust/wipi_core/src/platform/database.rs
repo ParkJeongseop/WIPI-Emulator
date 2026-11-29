@@ -39,6 +39,11 @@ impl FsDatabaseRepository {
 
 #[async_trait::async_trait]
 impl wie_backend::DatabaseRepository for FsDatabaseRepository {
+    async fn create(&self, name: &str, app_id: &str) {
+        // Opening the file creates it.
+        self.open(name, app_id).await;
+    }
+
     async fn open(&self, name: &str, app_id: &str) -> Box<dyn wie_backend::Database> {
         let path = self.get_path_for_database(name, app_id);
 

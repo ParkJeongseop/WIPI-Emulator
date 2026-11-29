@@ -461,13 +461,13 @@ pub fn create_emulator(platform: Box<dyn Platform>, filename: &str, buf: &[u8], 
     // iOS forbids generating code at run time, so both platforms run ARM code through the portable executor:
     // the title is translated once into pre-decoded steps. It counts instructions like the stepping interpreter,
     // so thread scheduling (and every frame under WIE_VCLOCK) is the same; `WIE_AOT=off` selects the interpreter for A/B runs.
+    // No phone number is set: wie reports its default to titles that read the subscriber number.
     let options = Options {
-        enable_gdbserver: false,
         aot: match std::env::var("WIE_AOT").as_deref() {
             Ok("off") => None,
             _ => Some(Box::new(PortableExecutor::new())),
         },
-        profile: None,
+        ..Options::default()
     };
 
     if filename.ends_with(".zip") {
@@ -498,11 +498,11 @@ pub fn create_emulator(platform: Box<dyn Platform>, filename: &str, buf: &[u8], 
             } else {
                 platform
             };
-            Ok(Box::new(SktEmulator::from_archive(platform, files)?))
+            Ok(Box::new(SktEmulator::from_archive(platform, files, options)?))
         } else if J2MEEmulator::loadable_archive(&files) {
             // ez-java(JAD+JAR): 디스크립터가 정한 LCD 크기로 돌리고 고정 프레임에 맞춰 보여준다.
             let platform = Box::new(platform::LcdPlatform::new(platform));
-            Ok(Box::new(J2MEEmulator::from_archive(platform, files)?))
+            Ok(Box::new(J2MEEmulator::from_archive(platform, files, options)?))
         } else if let [(_, jar)] = files
             .iter()
             .filter(|(name, _)| name.to_ascii_lowercase().ends_with(".jar"))
@@ -529,7 +529,6 @@ pub fn create_emulator(platform: Box<dyn Platform>, filename: &str, buf: &[u8], 
                 buf.to_vec(),
                 filename_without_ext,
                 filename_without_ext,
-                None,
                 options,
             )?))
         } else if LgtEmulator::loadable_jar(buf) {
@@ -548,10 +547,10 @@ pub fn create_emulator(platform: Box<dyn Platform>, filename: &str, buf: &[u8], 
                 filename_without_path,
                 buf.to_vec(),
                 filename_without_ext,
-                None,
+                options,
             )?))
         } else {
-            Ok(Box::new(J2MEEmulator::from_jar(platform, filename_without_path, buf.to_vec())?))
+            Ok(Box::new(J2MEEmulator::from_jar(platform, filename_without_path, buf.to_vec(), options)?))
         }
     } else {
         anyhow::bail!("Unknown file format")
