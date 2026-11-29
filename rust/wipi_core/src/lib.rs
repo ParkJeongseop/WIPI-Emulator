@@ -60,6 +60,12 @@ const DECLARED_SCREEN_TITLES: &[&str] = &[
     "PD004707", "PD004868", "PD005307", "PD005381", "PD005453", "PD005704", "PD006449",
 ];
 
+/// `DisplaySize`를 선언하지 않았지만 작은 화면에서만 제대로 나오는 KTF 타이틀의 pid와 그 크기.
+///
+/// 텐가이(PD003168, 구형 재배치 모듈 client.bin)는 176×220 단말용이다. 240×320에서는 플레이 화면의 위쪽만 다시
+/// 그려 아래에 지난 그림이 남고, 176×208에서는 타이틀 그림 아랫줄이 잘린다.
+const KTF_UNDECLARED_SCREEN_TITLES: &[(&str, (u32, u32))] = &[("PD003168", (176, 220))];
+
 /// 목록에 없는 SK-VM 패키지를 작은 화면으로 돌릴 때의 크기 — 176폭 단말의 표시 영역.
 ///
 /// SK-VM 패키지(`.msd`)에는 화면 크기 선언이 없다. 작은 단말용으로 받은 jar는 그 단말의 리소스만 담고 있어
@@ -121,6 +127,18 @@ const SKVM_SCREEN_TITLES: &[(&str, (u32, u32))] = &[
     ("9000000008", (128, 160)),
 ];
 
+/// 화면 크기를 선언하지 않은 이 KTF 패키지가 [`KTF_UNDECLARED_SCREEN_TITLES`]에 있으면 그 화면 크기.
+fn ktf_undeclared_screen(files: &BTreeMap<String, Vec<u8>>) -> Option<(u32, u32)> {
+    if adf_field(files.get("__adf__")?, b"DisplaySize:").is_some() {
+        return None;
+    }
+    let pid = KtfEmulator::archive_id(files)?;
+    KTF_UNDECLARED_SCREEN_TITLES
+        .iter()
+        .find(|(listed, _)| *listed == pid)
+        .map(|(_, size)| *size)
+}
+
 /// 이 SK-VM 패키지가 [`SKVM_SCREEN_TITLES`]에 있으면 그 화면 크기.
 fn skvm_listed_screen(files: &BTreeMap<String, Vec<u8>>) -> Option<(u32, u32)> {
     let id = SktEmulator::archive_id(files)?;
@@ -140,7 +158,9 @@ fn declared_screen_of(files: &BTreeMap<String, Vec<u8>>) -> Option<(u32, u32)> {
         return (!LgtEmulator::loadable_archive(files) && SktEmulator::loadable_archive(files))
             .then(|| skvm_listed_screen(files).unwrap_or(SKVM_SMALL_SCREEN));
     }
-    let value = adf_field(files.get("__adf__")?, b"DisplaySize:")?;
+    let Some(value) = adf_field(files.get("__adf__")?, b"DisplaySize:") else {
+        return ktf_undeclared_screen(files);
+    };
     let value = std::str::from_utf8(&value).ok()?.trim();
     let (width, height) = value.split_once(['*', 'x', 'X'])?;
     let size: (u32, u32) = (width.trim().parse().ok()?, height.trim().parse().ok()?);
@@ -154,6 +174,7 @@ fn runs_at_declared_screen(files: &BTreeMap<String, Vec<u8>>, screen_mode: Scree
         ScreenMode::Auto => {
             let listed = if KtfEmulator::loadable_archive(files) {
                 KtfEmulator::archive_id(files).is_some_and(|pid| DECLARED_SCREEN_TITLES.contains(&pid.as_str()))
+                    || ktf_undeclared_screen(files).is_some()
             } else {
                 skvm_listed_screen(files).is_some()
             };
@@ -375,6 +396,21 @@ mod tests {
         assert_eq!(declared_screen_of(&archive("PD004541", "240*320")), None);
         assert!(!runs_at_declared_screen(&archive("PD004541", "240*320"), ScreenMode::Auto));
 
+        // 선언이 없는 KTF 패키지는 확인된 타이틀만 그 크기로
+        let undeclared = |pid: &str| -> BTreeMap<String, Vec<u8>> {
+            [
+                ("__adf__", format!("PID:{pid}\r\nAID:01031C47\r\n").into_bytes()),
+                ("01031C47.jar", b"j".to_vec()),
+            ]
+            .into_iter()
+            .map(|(k, v)| (k.to_owned(), v))
+            .collect()
+        };
+        assert_eq!(declared_screen_of(&undeclared("PD003168")), Some((176, 220)));
+        assert!(runs_at_declared_screen(&undeclared("PD003168"), ScreenMode::Auto));
+        assert_eq!(declared_screen_of(&undeclared("PD000001")), None);
+        assert!(!runs_at_declared_screen(&undeclared("PD000001"), ScreenMode::Auto));
+
         // SK-VM은 선언이 없다: 어느 패키지든 작은 화면을 고를 수 있고, 자동으로는 확인된 타이틀만 그 타이틀의 크기로
         let skvm = |id: &str| -> BTreeMap<String, Vec<u8>> {
             [
@@ -440,7 +476,12 @@ pub fn create_emulator(platform: Box<dyn Platform>, filename: &str, buf: &[u8], 
         if KtfEmulator::loadable_archive(&files) {
             // 로더는 선언 크기로 화면을 바꿔 달라고 요청한다. 래퍼가 있으면 그 크기의 화면이 되고, 없으면 요청이 무시된다.
             let platform: Box<dyn Platform> = if runs_at_declared_screen(&files, screen_mode) {
-                Box::new(platform::LcdPlatform::new(platform))
+                let platform = platform::LcdPlatform::new(platform);
+                // 선언이 없으면 로더가 요청하지 않으므로, 확인된 타이틀은 여기서 정한다.
+                if let Some((width, height)) = ktf_undeclared_screen(&files) {
+                    platform.screen().resize(width, height)?;
+                }
+                Box::new(platform)
             } else {
                 platform
             };
