@@ -49,6 +49,15 @@ bool wipi_get_error(char *buf, size_t capacity, uint8_t *out_kind);
 // pending and fills out_duration_ms (ms) and out_intensity (0..100).
 bool wipi_poll_vibrate(uint64_t *out_duration_ms, uint8_t *out_intensity);
 
+// Polls a text entry requested by the game. Returns true if one was pending
+// and fills buf with the text to prefill (UTF-8). The host shows a text entry
+// dialog and must reply with wipi_answer_text_input; the game thread that asked
+// waits until then. 1024-byte buffer recommended.
+bool wipi_poll_text_input(char *buf, size_t capacity);
+
+// Replies to the pending text entry. text is UTF-8, or NULL when cancelled.
+void wipi_answer_text_input(const char *text);
+
 // Pauses/resumes emulation. While paused the tick loop is frozen (standard
 // emulator auto-pause). Call with true when entering background.
 void wipi_set_paused(bool paused);

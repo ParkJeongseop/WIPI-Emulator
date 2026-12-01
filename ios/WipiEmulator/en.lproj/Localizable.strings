@@ -4,6 +4,7 @@
 "action_add_game" = "Add game";
 "action_settings" = "Settings";
 "action_ok" = "OK";
+"text_input_title" = "Enter text";
 "action_cancel" = "Cancel";
 "action_delete" = "Delete";
 "action_done" = "Done";

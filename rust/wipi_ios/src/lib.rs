@@ -111,6 +111,24 @@ unsafe fn to_str<'a>(s: *const c_char) -> Option<&'a str> {
     unsafe { CStr::from_ptr(s) }.to_str().ok()
 }
 
+/// `text`를 NUL로 끝나는 C 문자열로 `buf`에 복사한다. capacity-1 바이트 안에서 UTF-8 경계를 지켜 자른다.
+///
+/// # Safety
+/// `buf`는 `capacity` 바이트 이상의 유효한 버퍼(또는 null)여야 한다.
+unsafe fn copy_c_string(text: &str, buf: *mut c_char, capacity: usize) {
+    if buf.is_null() || capacity == 0 {
+        return;
+    }
+    let mut len = text.len().min(capacity - 1);
+    while len > 0 && !text.is_char_boundary(len) {
+        len -= 1;
+    }
+    unsafe {
+        std::ptr::copy_nonoverlapping(text.as_ptr() as *const c_char, buf, len);
+        *buf.add(len) = 0;
+    }
+}
+
 /// 보류 중인 오류를 가져오고 지운다. 오류가 있었으면 true.
 /// `out_kind`: 0=로드 실패(형식/손상), 1=실행 중 오류(호환성). `buf`에는 영어 진단 원문(UTF-8).
 /// 호스트는 kind로 사용자 문구를 고르고, 원문은 상세/제보용으로 표시한다.
@@ -133,20 +151,7 @@ pub unsafe extern "C" fn wipi_get_error(buf: *mut c_char, capacity: usize, out_k
         }
     }
 
-    if buf.is_null() || capacity == 0 {
-        return true;
-    }
-
-    // capacity-1 바이트 안에서 UTF-8 경계를 지켜 자른다
-    let mut len = message.len().min(capacity - 1);
-    while len > 0 && !message.is_char_boundary(len) {
-        len -= 1;
-    }
-
-    unsafe {
-        std::ptr::copy_nonoverlapping(message.as_ptr() as *const c_char, buf, len);
-        *buf.add(len) = 0;
-    }
+    unsafe { copy_c_string(&message, buf, capacity) };
     true
 }
 
@@ -168,6 +173,29 @@ pub unsafe extern "C" fn wipi_poll_vibrate(out_duration_ms: *mut u64, out_intens
         unsafe { *out_intensity = request.intensity };
     }
     true
+}
+
+/// 게임이 문자 입력을 요청했으면 true를 반환하고 입력 창에 처음 채울 문자열(UTF-8)을 `buf`에 채운다.
+/// 결과는 `wipi_answer_text_input`으로 돌려줘야 한다 (그때까지 요청한 게임 스레드가 기다린다).
+///
+/// # Safety
+/// `buf`는 `capacity` 바이트 이상의 유효한 버퍼여야 한다.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn wipi_poll_text_input(buf: *mut c_char, capacity: usize) -> bool {
+    let Some(initial) = session::take_text_input_request() else {
+        return false;
+    };
+    unsafe { copy_c_string(&initial, buf, capacity) };
+    true
+}
+
+/// 입력 창의 결과 (UTF-8, null = 취소)
+///
+/// # Safety
+/// `text`는 null이거나 NUL로 끝나는 유효한 C 문자열이어야 한다.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn wipi_answer_text_input(text: *const c_char) {
+    session::answer_text_input(unsafe { to_str(text) }.map(str::to_owned));
 }
 
 /// 에뮬레이션 일시정지/재개. 일시정지 중엔 tick이 멈춰 게임 세계가 얼어붙는다

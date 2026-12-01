@@ -11,6 +11,7 @@ use std::{
         Mutex,
         atomic::{AtomicBool, AtomicU64, Ordering},
     },
+    task::Poll,
 };
 
 use wie_backend::{Filesystem, Instant, Platform, Screen, canvas::Font};
@@ -44,6 +45,21 @@ pub struct MobilePlatform {
     virtual_clock_ms: AtomicU64,
     /// 게임 속도 배율이 적용된 시계
     game_clock: Mutex<GameClock>,
+    /// 게임이 요청한 문자 입력. 호스트가 폴링으로 가져가 입력 창을 띄우고 결과를 돌려준다.
+    text_entry: Mutex<TextEntry>,
+}
+
+/// 문자 입력 한 건의 진행 상태. 입력을 기다리는 게임 스레드만 멈추고 나머지는 계속 돈다.
+#[derive(Default)]
+enum TextEntry {
+    #[default]
+    Idle,
+    /// 게임이 요청했고 호스트가 아직 가져가지 않음 (처음 채울 문자열)
+    Requested(String),
+    /// 호스트가 입력 창을 띄움
+    Shown,
+    /// 호스트의 결과 (None = 취소)
+    Answered(Option<String>),
 }
 
 /// 게임이 보는 시계. 기준점(anchor) 이후 흐른 실제 시간에 속도 배율을 곱해 더한다 —
@@ -88,6 +104,7 @@ impl MobilePlatform {
                 real_anchor_ms: 0,
                 game_anchor_ms: 0,
             }),
+            text_entry: Mutex::new(TextEntry::Idle),
         }
     }
 
@@ -122,6 +139,30 @@ impl MobilePlatform {
     /// 게임의 종료 요청이 있었는지 확인하고 플래그를 지운다.
     pub fn take_exit_requested(&self) -> bool {
         self.exit_requested.swap(false, Ordering::SeqCst)
+    }
+
+    /// 게임이 문자 입력을 요청했으면 처음 채울 문자열을 반환한다. 호스트는 입력 창을 띄우고
+    /// 결과를 `answer_text_input`으로 돌려줘야 한다 — 그때까지 요청한 게임 스레드가 기다린다.
+    pub fn take_text_input_request(&self) -> Option<String> {
+        let mut entry = self.text_entry.lock().unwrap();
+        match std::mem::take(&mut *entry) {
+            TextEntry::Requested(initial) => {
+                *entry = TextEntry::Shown;
+                Some(initial)
+            }
+            other => {
+                *entry = other;
+                None
+            }
+        }
+    }
+
+    /// 입력 창의 결과 (None = 취소). 요청이 없으면 무시한다.
+    pub fn answer_text_input(&self, text: Option<String>) {
+        let mut entry = self.text_entry.lock().unwrap();
+        if matches!(*entry, TextEntry::Requested(_) | TextEntry::Shown) {
+            *entry = TextEntry::Answered(text);
+        }
     }
 
     /// 볼륨 설정 (0.0~1.0, 0이면 음소거) — PCM(효과음)/MIDI(배경음악) 분리, 호스트 사운드 설정용
@@ -223,10 +264,21 @@ impl Platform for MobilePlatform {
         *self.vibration.lock().unwrap() = Some(VibrationRequest { duration_ms, intensity });
     }
 
-    // The host has no text entry dialog yet: text is typed on the keypad, as on the handset.
     async fn text_input(&self, initial: &str) -> Option<String> {
-        tracing::debug!("text_input({initial:?}): no host text entry");
-        None
+        tracing::debug!("text_input({initial:?})");
+        *self.text_entry.lock().unwrap() = TextEntry::Requested(initial.into());
+        // 실행기는 대기 중인 작업을 tick마다 다시 폴링하므로 waker 없이 결과를 확인하면 된다.
+        std::future::poll_fn(|_| {
+            let mut entry = self.text_entry.lock().unwrap();
+            match std::mem::take(&mut *entry) {
+                TextEntry::Answered(text) => Poll::Ready(text),
+                other => {
+                    *entry = other;
+                    Poll::Pending
+                }
+            }
+        })
+        .await
     }
 }
 
@@ -256,5 +308,25 @@ mod tests {
         // 범위를 벗어난 배율은 10%~1000%로 제한
         clock.set_speed(1_700_000_003_000, 0);
         assert_eq!(clock.now_ms(1_700_000_004_000), 1_700_000_004_100);
+    }
+
+    #[test]
+    fn text_input_waits_for_the_host_answer() {
+        let platform = MobilePlatform::new(std::env::temp_dir(), 240, 320, None);
+        let waker = std::task::Waker::noop();
+        let mut context = std::task::Context::from_waker(waker);
+        for answer in [Some("홍길동".to_string()), None] {
+            let mut input = Box::pin(platform.text_input("가"));
+            assert!(input.as_mut().poll(&mut context).is_pending());
+            assert_eq!(platform.take_text_input_request().as_deref(), Some("가"));
+            assert_eq!(platform.take_text_input_request(), None);
+            assert!(input.as_mut().poll(&mut context).is_pending());
+            platform.answer_text_input(answer.clone());
+            assert_eq!(input.as_mut().poll(&mut context), Poll::Ready(answer));
+        }
+        // 요청이 없을 때의 응답은 다음 요청에 섞이지 않는다
+        platform.answer_text_input(Some("x".into()));
+        let mut input = Box::pin(platform.text_input(""));
+        assert!(input.as_mut().poll(&mut context).is_pending());
     }
 }

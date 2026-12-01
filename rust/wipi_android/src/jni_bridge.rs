@@ -131,6 +131,27 @@ pub extern "system" fn Java_com_parkjeongseop_wipi_WipiNative_nativePollVibrate(
     }
 }
 
+/// 게임이 문자 입력을 요청했으면 입력 창에 처음 채울 문자열을, 아니면 null을 반환한다.
+/// 결과는 `nativeAnswerTextInput`으로 돌려줘야 한다 (그때까지 요청한 게임 스레드가 기다린다).
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_parkjeongseop_wipi_WipiNative_nativePollTextInput(env: JNIEnv, _class: JClass) -> jstring {
+    match session::take_text_input_request() {
+        Some(initial) => env.new_string(initial).map(|s| s.into_raw()).unwrap_or(std::ptr::null_mut()),
+        None => std::ptr::null_mut(),
+    }
+}
+
+/// 입력 창의 결과 (null = 취소)
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_parkjeongseop_wipi_WipiNative_nativeAnswerTextInput(mut env: JNIEnv, _class: JClass, text: JString) {
+    let text = if text.is_null() {
+        None
+    } else {
+        env.get_string(&text).ok().map(String::from)
+    };
+    session::answer_text_input(text);
+}
+
 /// 에뮬레이션 일시정지/재개 (백그라운드 auto-pause — tick 루프가 얼어붙음)
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_com_parkjeongseop_wipi_WipiNative_nativeSetPaused(_env: JNIEnv, _class: JClass, paused: jboolean) {

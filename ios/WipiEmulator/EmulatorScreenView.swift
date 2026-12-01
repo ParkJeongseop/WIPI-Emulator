@@ -24,6 +24,9 @@ struct EmulatorScreenView: View {
     @State private var controllerInput = ControllerInput()
     @State private var showSettings = false
     @State private var paused = false
+    /// 게임이 요청한 문자 입력 (입력 창에 처음 채운 문자열). 답할 때까지 다음 요청을 가져오지 않는다
+    @State private var textRequest: String?
+    @State private var textEntry = ""
 
     @AppStorage(SettingsKey.vibrationEnabled) private var vibrationEnabled = true
     @AppStorage(SettingsKey.vibrationScale) private var vibrationScale = 1.0
@@ -95,6 +98,12 @@ struct EmulatorScreenView: View {
         }
         .sheet(isPresented: $showSettings) {
             SettingsView()
+        }
+        // 게임의 문자 입력 (이름 입력 등) — 휴대폰 키보드로 받아 게임에 돌려준다. Android TextInputDialog와 동일
+        .alert("text_input_title", isPresented: Binding(get: { textRequest != nil }, set: { if !$0 { answerText(nil) } })) {
+            TextField("", text: $textEntry)
+            Button("action_cancel", role: .cancel) { answerText(nil) }
+            Button("action_ok") { answerText(textEntry) }
         }
         .sheet(isPresented: $showCheats) {
             CheatView(model: cheats)
@@ -220,10 +229,21 @@ struct EmulatorScreenView: View {
         if let message = WipiCore.pendingError() {
             onError(message)
         }
+        if textRequest == nil, let initial = WipiCore.pendingTextInput() {
+            textEntry = initial
+            textRequest = initial
+        }
         // 게임이 종료를 요청하면 라이브러리로 복귀
         if WipiCore.pendingExit() {
             onExit()
         }
+    }
+
+    /// 문자 입력 창의 결과를 게임에 돌려준다 (nil = 취소). 버튼과 창 닫힘이 모두 부르므로 한 번만 보낸다
+    private func answerText(_ text: String?) {
+        guard textRequest != nil else { return }
+        textRequest = nil
+        WipiCore.answerTextInput(text)
     }
 
     /// 1초마다 FPS(화면에 새로 나간 프레임 수)와 에뮬레이터 부하를 갱신

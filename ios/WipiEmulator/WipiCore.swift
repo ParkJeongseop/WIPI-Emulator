@@ -63,6 +63,22 @@ enum WipiCore {
         return (duration, intensity)
     }
 
+    /// 게임이 요청한 문자 입력 — 입력 창에 처음 채울 문자열 (요청이 없으면 nil). 결과는 answerTextInput으로.
+    static func pendingTextInput() -> String? {
+        var buf = [CChar](repeating: 0, count: 1024)
+        guard wipi_poll_text_input(&buf, buf.count) else { return nil }
+        return String(cString: buf)
+    }
+
+    /// 문자 입력 결과 (nil = 취소). 그때까지 요청한 게임 스레드가 기다린다.
+    static func answerTextInput(_ text: String?) {
+        if let text {
+            wipi_answer_text_input(text)
+        } else {
+            wipi_answer_text_input(nil)
+        }
+    }
+
     /// 직전 1초 동안 에뮬레이터 스레드가 게임을 실행한 비율(0~100). 100에 가까우면 기기 성능이 한계
     static func cpuLoad() -> Int {
         Int(wipi_cpu_load())

@@ -1837,7 +1837,7 @@ checksum = "a28ac98ddc8b9274cb41bb4d9d4d5c425b6020c50c46f25559911905610b4a88"
 [[package]]
 name = "wie-backend"
 version = "0.2.35"
-source = "git+https://github.com/ParkJeongseop/wie.git?rev=6a6e55f6#6a6e55f6c0159e597cbf0ec69669d1d67b61b78f"
+source = "git+https://github.com/ParkJeongseop/wie.git?rev=2474f5fd#2474f5fdbcb65c04596f1a0629f39fe7f608ef2c"
 dependencies = [
  "ab_glyph",
  "async-trait",
@@ -1858,7 +1858,7 @@ dependencies = [
 [[package]]
 name = "wie-core-arm"
 version = "0.2.35"
-source = "git+https://github.com/ParkJeongseop/wie.git?rev=6a6e55f6#6a6e55f6c0159e597cbf0ec69669d1d67b61b78f"
+source = "git+https://github.com/ParkJeongseop/wie.git?rev=2474f5fd#2474f5fdbcb65c04596f1a0629f39fe7f608ef2c"
 dependencies = [
  "arm32_cpu",
  "async-trait",
@@ -1877,7 +1877,7 @@ dependencies = [
 [[package]]
 name = "wie-core-arm-aot"
 version = "0.2.35"
-source = "git+https://github.com/ParkJeongseop/wie.git?rev=6a6e55f6#6a6e55f6c0159e597cbf0ec69669d1d67b61b78f"
+source = "git+https://github.com/ParkJeongseop/wie.git?rev=2474f5fd#2474f5fdbcb65c04596f1a0629f39fe7f608ef2c"
 dependencies = [
  "nom",
  "wie-util",
@@ -1886,7 +1886,7 @@ dependencies = [
 [[package]]
 name = "wie-core-arm-portable"
 version = "0.2.35"
-source = "git+https://github.com/ParkJeongseop/wie.git?rev=6a6e55f6#6a6e55f6c0159e597cbf0ec69669d1d67b61b78f"
+source = "git+https://github.com/ParkJeongseop/wie.git?rev=2474f5fd#2474f5fdbcb65c04596f1a0629f39fe7f608ef2c"
 dependencies = [
  "spin",
  "tracing",
@@ -1897,7 +1897,7 @@ dependencies = [
 [[package]]
 name = "wie-j2me"
 version = "0.2.35"
-source = "git+https://github.com/ParkJeongseop/wie.git?rev=6a6e55f6#6a6e55f6c0159e597cbf0ec69669d1d67b61b78f"
+source = "git+https://github.com/ParkJeongseop/wie.git?rev=2474f5fd#2474f5fdbcb65c04596f1a0629f39fe7f608ef2c"
 dependencies = [
  "async-trait",
  "bytemuck",
@@ -1914,7 +1914,7 @@ dependencies = [
 [[package]]
 name = "wie-jvm-support"
 version = "0.2.35"
-source = "git+https://github.com/ParkJeongseop/wie.git?rev=6a6e55f6#6a6e55f6c0159e597cbf0ec69669d1d67b61b78f"
+source = "git+https://github.com/ParkJeongseop/wie.git?rev=2474f5fd#2474f5fdbcb65c04596f1a0629f39fe7f608ef2c"
 dependencies = [
  "async-trait",
  "bytemuck",
@@ -1932,7 +1932,7 @@ dependencies = [
 [[package]]
 name = "wie-ktf"
 version = "0.2.35"
-source = "git+https://github.com/ParkJeongseop/wie.git?rev=6a6e55f6#6a6e55f6c0159e597cbf0ec69669d1d67b61b78f"
+source = "git+https://github.com/ParkJeongseop/wie.git?rev=2474f5fd#2474f5fdbcb65c04596f1a0629f39fe7f608ef2c"
 dependencies = [
  "anyhow",
  "async-recursion",
@@ -1960,7 +1960,7 @@ dependencies = [
 [[package]]
 name = "wie-lgt"
 version = "0.2.35"
-source = "git+https://github.com/ParkJeongseop/wie.git?rev=6a6e55f6#6a6e55f6c0159e597cbf0ec69669d1d67b61b78f"
+source = "git+https://github.com/ParkJeongseop/wie.git?rev=2474f5fd#2474f5fdbcb65c04596f1a0629f39fe7f608ef2c"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -1991,7 +1991,7 @@ dependencies = [
 [[package]]
 name = "wie-midp"
 version = "0.2.35"
-source = "git+https://github.com/ParkJeongseop/wie.git?rev=6a6e55f6#6a6e55f6c0159e597cbf0ec69669d1d67b61b78f"
+source = "git+https://github.com/ParkJeongseop/wie.git?rev=2474f5fd#2474f5fdbcb65c04596f1a0629f39fe7f608ef2c"
 dependencies = [
  "async-trait",
  "bitflags",
@@ -2010,7 +2010,7 @@ dependencies = [
 [[package]]
 name = "wie-midp-vendor"
 version = "0.2.35"
-source = "git+https://github.com/ParkJeongseop/wie.git?rev=6a6e55f6#6a6e55f6c0159e597cbf0ec69669d1d67b61b78f"
+source = "git+https://github.com/ParkJeongseop/wie.git?rev=2474f5fd#2474f5fdbcb65c04596f1a0629f39fe7f608ef2c"
 dependencies = [
  "jvm",
  "jvm-class-proto",
@@ -2022,7 +2022,7 @@ dependencies = [
 [[package]]
 name = "wie-mmpp"
 version = "0.2.35"
-source = "git+https://github.com/ParkJeongseop/wie.git?rev=6a6e55f6#6a6e55f6c0159e597cbf0ec69669d1d67b61b78f"
+source = "git+https://github.com/ParkJeongseop/wie.git?rev=2474f5fd#2474f5fdbcb65c04596f1a0629f39fe7f608ef2c"
 dependencies = [
  "async-trait",
  "jvm",
@@ -2038,7 +2038,7 @@ dependencies = [
 [[package]]
 name = "wie-skt"
 version = "0.2.35"
-source = "git+https://github.com/ParkJeongseop/wie.git?rev=6a6e55f6#6a6e55f6c0159e597cbf0ec69669d1d67b61b78f"
+source = "git+https://github.com/ParkJeongseop/wie.git?rev=2474f5fd#2474f5fdbcb65c04596f1a0629f39fe7f608ef2c"
 dependencies = [
  "async-trait",
  "bytemuck",
@@ -2057,7 +2057,7 @@ dependencies = [
 [[package]]
 name = "wie-skvm"
 version = "0.2.35"
-source = "git+https://github.com/ParkJeongseop/wie.git?rev=6a6e55f6#6a6e55f6c0159e597cbf0ec69669d1d67b61b78f"
+source = "git+https://github.com/ParkJeongseop/wie.git?rev=2474f5fd#2474f5fdbcb65c04596f1a0629f39fe7f608ef2c"
 dependencies = [
  "async-trait",
  "bitflags",
@@ -2077,7 +2077,7 @@ dependencies = [
 [[package]]
 name = "wie-util"
 version = "0.2.35"
-source = "git+https://github.com/ParkJeongseop/wie.git?rev=6a6e55f6#6a6e55f6c0159e597cbf0ec69669d1d67b61b78f"
+source = "git+https://github.com/ParkJeongseop/wie.git?rev=2474f5fd#2474f5fdbcb65c04596f1a0629f39fe7f608ef2c"
 dependencies = [
  "bytemuck",
 ]
@@ -2085,7 +2085,7 @@ dependencies = [
 [[package]]
 name = "wie-wipi-c"
 version = "0.2.35"
-source = "git+https://github.com/ParkJeongseop/wie.git?rev=6a6e55f6#6a6e55f6c0159e597cbf0ec69669d1d67b61b78f"
+source = "git+https://github.com/ParkJeongseop/wie.git?rev=2474f5fd#2474f5fdbcb65c04596f1a0629f39fe7f608ef2c"
 dependencies = [
  "async-trait",
  "bytemuck",
@@ -2099,7 +2099,7 @@ dependencies = [
 [[package]]
 name = "wie-wipi-java"
 version = "0.2.35"
-source = "git+https://github.com/ParkJeongseop/wie.git?rev=6a6e55f6#6a6e55f6c0159e597cbf0ec69669d1d67b61b78f"
+source = "git+https://github.com/ParkJeongseop/wie.git?rev=2474f5fd#2474f5fdbcb65c04596f1a0629f39fe7f608ef2c"
 dependencies = [
  "async-trait",
  "bitflags",

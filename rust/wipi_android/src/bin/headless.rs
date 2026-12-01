@@ -278,6 +278,13 @@ fn run() -> anyhow::Result<()> {
             frames_this_second += 1;
         }
 
+        // 문자 입력 창: WIE_TEXT_INPUT 값으로 바로 답한다 (없으면 취소).
+        if let Some(initial) = platform.take_text_input_request() {
+            let answer = std::env::var("WIE_TEXT_INPUT").ok();
+            eprintln!("TEXT_INPUT t={}ms initial={initial:?} answer={answer:?}", elapsed_ms());
+            platform.answer_text_input(answer);
+        }
+
         // 앱은 종료 요청(MC_knlExit 등)에서 게임을 닫는다. 계속 돌리면 종료 뒤의 가짜 화면을 찍는다.
         if platform.take_exit_requested() {
             eprintln!("EXIT t={}ms ticks={ticks}: the title asked to exit", elapsed_ms());

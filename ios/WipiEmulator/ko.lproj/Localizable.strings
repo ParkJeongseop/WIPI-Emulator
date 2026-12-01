@@ -4,6 +4,7 @@
 "action_add_game" = "게임 추가";
 "action_settings" = "설정";
 "action_ok" = "확인";
+"text_input_title" = "문자 입력";
 "action_cancel" = "취소";
 "action_delete" = "삭제";
 "action_done" = "완료";

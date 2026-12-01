@@ -333,6 +333,8 @@ class MainActivity : ComponentActivity() {
         var paused by remember { mutableStateOf(false) }
         // 성능 표시: 화면에 새로 나간 프레임을 세어 1초마다 FPS로 표시 (설정이 꺼져 있으면 null)
         var performanceText by remember { mutableStateOf<String?>(null) }
+        // 게임이 요청한 문자 입력 (입력 창에 처음 채울 문자열). 답할 때까지 다음 요청을 가져오지 않는다
+        var textRequest by remember { mutableStateOf<String?>(null) }
 
         // 시스템 뒤로가기: 실수 종료 방지를 위해 먼저 일시정지 메뉴, 일시정지 중 다시 누르면 종료 (에뮬 표준 패턴)
         BackHandler {
@@ -387,6 +389,9 @@ class MainActivity : ComponentActivity() {
                 // enabled가 아니어도 요청은 소비해야 큐가 쌓이지 않는다
                 if (WipiNative.nativePollVibrate(vibrateOut) && settings.vibrationEnabled) {
                     haptics.play(vibrateOut[0], vibrateOut[1].toInt(), settings.vibrationScale)
+                }
+                if (textRequest == null) {
+                    WipiNative.nativePollTextInput()?.let { textRequest = it }
                 }
                 if (WipiNative.nativePollExit()) {
                     onExit()
@@ -455,6 +460,13 @@ class MainActivity : ComponentActivity() {
                 }
                 IconButton(onClick = onSettings) {
                     Icon(Icons.Filled.Settings, stringResource(R.string.action_settings), tint = Color.White.copy(alpha = 0.6f))
+                }
+            }
+
+            textRequest?.let { initial ->
+                TextInputDialog(initial) { text ->
+                    WipiNative.nativeAnswerTextInput(text)
+                    textRequest = null
                 }
             }
 

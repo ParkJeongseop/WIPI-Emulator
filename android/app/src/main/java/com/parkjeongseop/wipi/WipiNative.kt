@@ -40,6 +40,12 @@ object WipiNative {
     /** 게임의 보류 중 진동 요청. 있으면 true, out(길이 2)에 [durationMs, intensity 0~100]. */
     external fun nativePollVibrate(out: LongArray): Boolean
 
+    /** 게임의 문자 입력 요청. 있으면 입력 창에 처음 채울 문자열, 없으면 null. 결과는 nativeAnswerTextInput으로. */
+    external fun nativePollTextInput(): String?
+
+    /** 문자 입력 결과 (null = 취소). 그때까지 요청한 게임 스레드가 기다린다. */
+    external fun nativeAnswerTextInput(text: String?)
+
     /** 에뮬 일시정지/재개 (백그라운드 auto-pause — tick 루프가 얼어붙음) */
     external fun nativeSetPaused(paused: Boolean)
 

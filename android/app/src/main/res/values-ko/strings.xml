@@ -9,6 +9,7 @@
     <string name="action_cancel">취소</string>
     <string name="action_delete">삭제</string>
     <string name="action_done">완료</string>
+    <string name="text_input_title">문자 입력</string>
     <string name="action_back">뒤로</string>
     <string name="emulator_loading">로딩 중...</string>
     <string name="emulator_paused">일시정지</string>

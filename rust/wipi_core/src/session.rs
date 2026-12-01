@@ -412,6 +412,21 @@ pub fn take_vibration() -> Option<VibrationRequest> {
     session.as_ref()?.platform.take_vibration()
 }
 
+/// 게임이 문자 입력을 요청했으면 입력 창에 처음 채울 문자열을 가져온다. 호스트는 입력 창을 띄우고
+/// 결과를 `answer_text_input`으로 돌려줘야 한다.
+pub fn take_text_input_request() -> Option<String> {
+    let session = SESSION.lock().unwrap();
+    session.as_ref()?.platform.take_text_input_request()
+}
+
+/// 입력 창의 결과를 게임에 돌려준다 (None = 취소).
+pub fn answer_text_input(text: Option<String>) {
+    let session = SESSION.lock().unwrap();
+    if let Some(session) = session.as_ref() {
+        session.platform.answer_text_input(text);
+    }
+}
+
 /// 게임이 종료를 요청했는지 확인한다 (호스트가 세션을 정리하고 UI를 되돌린다).
 pub fn take_exit_requested() -> bool {
     let session = SESSION.lock().unwrap();
