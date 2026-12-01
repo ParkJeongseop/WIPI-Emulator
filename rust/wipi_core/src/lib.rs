@@ -485,9 +485,9 @@ pub fn create_emulator(platform: Box<dyn Platform>, filename: &str, buf: &[u8], 
             } else {
                 platform
             };
-            Ok(Box::new(KtfEmulator::from_archive(platform, files, options)?))
+            Ok(Box::new(KtfEmulator::from_archive(platform, files, Vec::new(), options)?))
         } else if LgtEmulator::loadable_archive(&files) {
-            Ok(Box::new(LgtEmulator::from_archive(platform, files, options)?))
+            Ok(Box::new(LgtEmulator::from_archive(platform, files, Vec::new(), options)?))
         } else if SktEmulator::loadable_archive(&files) {
             // SK-VM 패키지는 화면 크기를 선언하지 않고 로더도 요청하지 않는다. 작은 화면으로 돌릴 때는 여기서 정한다.
             let platform: Box<dyn Platform> = if runs_at_declared_screen(&files, screen_mode) {
@@ -498,7 +498,7 @@ pub fn create_emulator(platform: Box<dyn Platform>, filename: &str, buf: &[u8], 
             } else {
                 platform
             };
-            Ok(Box::new(SktEmulator::from_archive(platform, files, options)?))
+            Ok(Box::new(SktEmulator::from_archive(platform, files, Vec::new(), options)?))
         } else if J2MEEmulator::loadable_archive(&files) {
             // ez-java(JAD+JAR): 디스크립터가 정한 LCD 크기로 돌리고 고정 프레임에 맞춰 보여준다.
             let platform = Box::new(platform::LcdPlatform::new(platform));
