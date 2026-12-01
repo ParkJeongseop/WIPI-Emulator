@@ -19,17 +19,8 @@ use wipi::{
 const W: i32 = 240;
 const H: i32 = 320;
 
-// ★ SDK 버그 우회: color_to_pixel이 fb.bpp를 무시하고 항상 ARGB8888로 패킹하지만,
-// wie의 프레임버퍼는 16bpp(RGB565)라 fgpxl 하위 16비트가 565로 해석됨.
-// → 원하는 RGB565 값이 하위 16비트(g<<8|b)에 오도록 인코딩한다. (업스트림 수정 후 원복 예정)
 const fn rgb(r: u8, g: u8, b: u8) -> Color {
-    let v: u16 = (((r as u16) >> 3) << 11) | (((g as u16) >> 2) << 5) | ((b as u16) >> 3);
-    Color {
-        r: 0,
-        g: (v >> 8) as u8,
-        b: (v & 0xFF) as u8,
-        a: 0,
-    }
+    Color { r, g, b, a: 0xFF }
 }
 
 const BG: Color = rgb(0x12, 0x8C, 0x7F);
