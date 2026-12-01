@@ -16,16 +16,16 @@ use std::{
     time::{Duration, Instant},
 };
 
-use wie_backend::{Emulator, Event, GuestMemory, KeyCode};
+use wie_backend::{Emulator, Event, KeyCode};
 
 use crate::{
     ScreenMode,
-    cheat::Cheats,
+    cheat::{Cheats, Target},
     platform::{CapturedFrame, MobilePlatform, SharedPlatform, VibrationRequest},
 };
 
 /// 에뮬레이터 스레드에서 실행할 치트 작업. 게스트 메모리는 에뮬레이터가 소유하므로 그 스레드만 만진다.
-type CheatJob = Box<dyn FnOnce(&mut Cheats, &mut dyn GuestMemory) + Send>;
+type CheatJob = Box<dyn FnOnce(&mut Cheats, Target) + Send>;
 
 enum KeyEvent {
     Down(KeyCode),
@@ -145,9 +145,9 @@ fn emulator_thread(
         let tick_start = Instant::now();
 
         if cheats.has_frozen()
-            && let Some(memory) = emulator.memory()
+            && let Some(target) = cheat_target(emulator.as_mut())
         {
-            cheats.apply(memory);
+            cheats.apply(target);
         }
 
         // 코어의 panic(에뮬레이션 버그)이 스레드를 조용히 죽이면 앱은 "프리즈"로만
@@ -224,30 +224,39 @@ fn emulator_thread(
     }
 }
 
+/// 치트가 값을 찾는 곳: ARM 코어 타이틀의 게스트 메모리, 자바 VM 타이틀의 힙
+fn cheat_target(emulator: &mut dyn Emulator) -> Option<Target<'_>> {
+    if emulator.java_heap().is_some() {
+        return emulator.java_heap().map(Target::Heap);
+    }
+
+    emulator.memory().map(Target::Memory)
+}
+
 fn run_cheat_jobs(emulator: &mut dyn Emulator, cheats: &mut Cheats, cheat_rx: &Receiver<CheatJob>) {
     while let Ok(job) = cheat_rx.try_recv() {
-        if let Some(memory) = emulator.memory() {
-            job(cheats, memory);
+        if let Some(target) = cheat_target(emulator) {
+            job(cheats, target);
         }
     }
 }
 
-/// 치트 작업을 에뮬레이터 스레드에서 실행하고 결과를 기다린다. 세션이 없거나 타이틀에 게스트
-/// 메모리가 없으면(순수 자바 타이틀) None. 검색은 수백 ms가 걸릴 수 있으니 UI 스레드에서 부르지 말 것.
-fn with_cheats<R: Send + 'static>(job: impl FnOnce(&mut Cheats, &mut dyn GuestMemory) -> R + Send + 'static) -> Option<R> {
+/// 치트 작업을 에뮬레이터 스레드에서 실행하고 결과를 기다린다. 세션이 없거나 타이틀에 치트 대상이
+/// 없으면 None. 검색은 수백 ms가 걸릴 수 있으니 UI 스레드에서 부르지 말 것.
+fn with_cheats<R: Send + 'static>(job: impl FnOnce(&mut Cheats, Target) -> R + Send + 'static) -> Option<R> {
     // 기다리는 동안 SESSION을 잡고 있으면 UI 스레드의 프레임 폴링이 막힌다
     let cheat_tx = SESSION.lock().unwrap().as_ref()?.cheat_tx.clone();
     let (reply_tx, reply_rx) = channel();
     cheat_tx
-        .send(Box::new(move |cheats, memory| {
-            let _ = reply_tx.send(job(cheats, memory));
+        .send(Box::new(move |cheats, target| {
+            let _ = reply_tx.send(job(cheats, target));
         }))
         .ok()?;
 
     reply_rx.recv().ok()
 }
 
-/// 실행 중인 타이틀이 메모리 치트를 지원하는지 (ARM 코어로 도는 KTF·LGT 타이틀)
+/// 실행 중인 타이틀이 치트를 지원하는지 (KTF·LGT는 게스트 메모리, SK-VM·J2ME는 자바 힙)
 pub fn cheat_supported() -> bool {
     with_cheats(|_, _| ()).is_some()
 }
@@ -255,31 +264,31 @@ pub fn cheat_supported() -> bool {
 /// 값 검색. `refine`이 false면 새 검색(`width` 1·2·4바이트), true면 직전 후보를 좁힌다.
 /// 일치 수를 반환한다 — cheat::MAX_CANDIDATES를 넘으면 앞쪽 후보만 보관된 상태다.
 pub fn cheat_search(value: u32, width: usize, refine: bool) -> Option<u64> {
-    with_cheats(move |cheats, memory| {
+    with_cheats(move |cheats, target| {
         if refine {
-            cheats.refine(memory, value)
+            cheats.refine(target, value)
         } else {
-            cheats.search(memory, value, width)
+            cheats.search(target, value, width)
         }
     })
 }
 
 /// 검색 후보 앞쪽 `limit`개의 (주소, 현재 값)
 pub fn cheat_results(limit: usize) -> Vec<(u32, u32)> {
-    with_cheats(move |cheats, memory| cheats.results(memory, limit)).unwrap_or_default()
+    with_cheats(move |cheats, target| cheats.results(target, limit)).unwrap_or_default()
 }
 
 pub fn cheat_read(address: u32, width: usize) -> Option<u32> {
-    with_cheats(move |_, memory| Cheats::read(memory, address, width)).flatten()
+    with_cheats(move |cheats, target| cheats.read(target, address, width)).flatten()
 }
 
 pub fn cheat_write(address: u32, width: usize, value: u32) -> bool {
-    with_cheats(move |_, memory| Cheats::write(memory, address, width, value)).unwrap_or(false)
+    with_cheats(move |cheats, target| cheats.write(target, address, width, value)).unwrap_or(false)
 }
 
 /// 값을 쓰고 풀 때까지 고정한다 (매 tick 다시 씀)
 pub fn cheat_freeze(address: u32, width: usize, value: u32) -> bool {
-    with_cheats(move |cheats, memory| cheats.freeze(memory, address, width, value)).unwrap_or(false)
+    with_cheats(move |cheats, target| cheats.freeze(target, address, width, value)).unwrap_or(false)
 }
 
 pub fn cheat_unfreeze(address: u32) {

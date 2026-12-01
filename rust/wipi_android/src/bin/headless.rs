@@ -117,7 +117,7 @@ fn screen_mode() -> ScreenMode {
 }
 
 /// Runs the title on the app's session loop and prints the frame rate and emulator load once a second.
-fn run_session(game_path: &str, data_dir: PathBuf, max_seconds: u64, key_spec: &str) -> anyhow::Result<()> {
+fn run_session(game_path: &str, out_path: &str, data_dir: PathBuf, max_seconds: u64, key_spec: &str) -> anyhow::Result<()> {
     use std::time::{Duration, Instant};
 
     use wipi_core::session;
@@ -140,6 +140,13 @@ fn run_session(game_path: &str, data_dir: PathBuf, max_seconds: u64, key_spec: &
     }
     // WIE_CHEAT=<값>: 실행이 끝날 때 4바이트 값 검색 결과를 찍는다 (치트 경로 점검용)
     let cheat_value: Option<u32> = std::env::var("WIE_CHEAT").ok().and_then(|x| x.parse().ok());
+    // WIE_CHEAT_FREEZE=<초>:<값>:<새 값>: 그 초에 4바이트 값을 찾아 일치한 자리(16개 이하)를 새 값으로 고정하고,
+    // 끝날 때 마지막 프레임을 <prefix>_final.bmp로 남긴다 (치트 쓰기가 게임에 닿는지 점검용)
+    let cheat_freeze: Option<(u64, u32, u32)> = std::env::var("WIE_CHEAT_FREEZE").ok().and_then(|x| {
+        let mut parts = x.split(':').map(|part| part.parse().ok());
+        Some((parts.next()?? as u64, parts.next()??, parts.next()??))
+    });
+    let mut last_frame = None;
 
     let start = Instant::now();
     let mut next_key = 0;
@@ -158,23 +165,37 @@ fn run_session(game_path: &str, data_dir: PathBuf, max_seconds: u64, key_spec: &
                 }
                 next_key += 1;
             }
-            if let Some(frame) = session::take_frame()
-                && frame.pixels != last_pixels
-            {
-                changed += 1;
-                last_pixels = frame.pixels;
+            if let Some(frame) = session::take_frame() {
+                if frame.pixels != last_pixels {
+                    changed += 1;
+                    last_pixels = frame.pixels.clone();
+                }
+                last_frame = Some(frame);
             }
             std::thread::sleep(Duration::from_millis(4));
         }
         let frames = session::frame_count();
         eprintln!("t={second}s fps={} changed={changed} load={}%", frames - last_frames, session::cpu_load());
         last_frames = frames;
+        if let Some((at, value, new_value)) = cheat_freeze
+            && at == second
+        {
+            let matches = session::cheat_search(value, 4, false);
+            let results = session::cheat_results(16);
+            let frozen = results.len() <= 16 && results.iter().all(|&(address, _)| session::cheat_freeze(address, 4, new_value));
+            eprintln!("cheat freeze search({value})={matches:?} slots={results:x?} frozen={frozen}");
+        }
         if let Some(error) = session::take_error() {
             eprintln!("session error: {}", error.message);
             break;
         }
     }
     eprintln!("frames={last_frames}");
+    if cheat_freeze.is_some()
+        && let Some(frame) = &last_frame
+    {
+        write_bmp(&format!("{out_path}_final.bmp"), frame)?;
+    }
     if let Some(value) = cheat_value {
         let search_start = Instant::now();
         let matches = session::cheat_search(value, 4, false);
@@ -214,7 +235,7 @@ fn run() -> anyhow::Result<()> {
 
     // WIE_SESSION=1: 앱과 같은 세션 루프(wipi_core::session)로 실행해 페이싱과 부하를 잰다.
     if std::env::var("WIE_SESSION").is_ok_and(|v| v != "0" && !v.is_empty()) {
-        return run_session(game_path, data_dir, max_seconds, if key_spec == "none" { "" } else { key_spec });
+        return run_session(game_path, out_path, data_dir, max_seconds, if key_spec == "none" { "" } else { key_spec });
     }
     // WIE_SCREEN=176x220 runs the title on a screen of another size.
     let (width, height) = std::env::var("WIE_SCREEN")

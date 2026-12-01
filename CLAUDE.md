@@ -331,7 +331,11 @@ iOS 타깃/폴더 WieApp → **WipiEmulator** (WieCore→WipiCore, 스킴/앱 �
 - **메모리 치트**(`wipi_core/src/cheat.rs`): 값 검색 → 게임에서 값을 바꾼 뒤 좁히기 → 주소 저장 → 쓰기/고정.
   - `Cheats` 상태는 에뮬레이터 스레드 소유. 호스트 호출은 채널로 넘긴 작업이 루프 맨 위에서(일시정지 중에도) 실행되고,
     고정 값은 매 tick 직전에 다시 쓴다. 후보 100만 개 초과면 목록을 버리고 개수만 돌려준다(`MAX_CANDIDATES`).
-  - ARM 타이틀(KTF/LGT)만 — wie `Emulator::memory()`가 Some일 때. SK-VM/J2ME는 `cheat_supported=false` → "지원하지 않음" 안내.
+  - KTF/LGT는 게스트 메모리(wie `Emulator::memory()`), SK-VM/J2ME는 자바 힙(wie `Emulator::java_heap()`, 2026-12-01)에서 찾는다.
+    자바 힙 검색은 정수 값(정적 필드·객체 필드·원시 배열 원소)을 폭으로 고른다: 4바이트 = int·long, 2바이트 = short·char, 1바이트 = byte·boolean.
+    화면의 "주소"는 자리마다 붙인 번호(세션 동안 같은 자리는 같은 번호, `cheat.rs` `HeapSlots`)라 게임을 다시 시작하면 맞지 않는다 —
+    저장된 치트의 "현재 값"이 비면 다시 검색. 쓰기는 부호 있는 값으로 자리의 타입에 맞춰 넣는다.
+    검증: J2ME 데모에서 MISS 값을 77로 고정 → 화면에 "MISS 77"(`WIE_SESSION=1 WIE_CHEAT_FREEZE=6:1:77`), SK-VM 교실이데아 검색 19ms(디버그 빌드).
   - FFI: iOS `wipi_cheat_supported/search/results/read/write/freeze/unfreeze`, Android `nativeCheat*`
     (`nativeCheatResults`는 `주소<<32 | 값` LongArray, `nativeCheatRead`는 실패 시 -1). 4바이트 값은 부호 있는 수로, 1·2바이트는 부호 없이 표시.
   - 저장: 게임 id별(iOS UserDefaults `cheats.<id>`, Android prefs). **고정 상태는 저장하지 않는다** — 재시작하면 주소가 바뀔 수 있어
@@ -346,7 +350,7 @@ iOS 타깃/폴더 WieApp → **WipiEmulator** (WieCore→WipiCore, 스킴/앱 �
   - 두 입력이 같은 키를 누르면 둘 다 놓을 때 키를 뗀다(입력별 보유 수). 놓을 때는 누를 때의 키를 놓는다.
   - 검증: AVD에서 지정 화면·대기 오버레이·`adb input keyevent`로 지정 저장, 게임에서 새 키와 기존 키 동작. iOS는 타입 검사만(부팅된 시뮬레이터 없음).
 - **모드**: 별도 기능 없음 — 아카이브는 서명 검사 없이 그대로 로드되므로 수정한 zip/jar을 임포트하면 된다.
-- **headless**: `WIE_SPEED=<퍼센트>`, `WIE_CHEAT=<값>`(검색 결과 개수 출력), 초당 줄에 `changed=`(내용이 바뀐 프레임 수) 추가.
+- **headless**: `WIE_SPEED=<퍼센트>`, `WIE_CHEAT=<값>`(검색 결과 개수 출력), `WIE_CHEAT_FREEZE=<초>:<값>:<새 값>`(그 초에 찾아 고정, 마지막 프레임 저장 — 둘 다 `WIE_SESSION=1`에서), 초당 줄에 `changed=`(내용이 바뀐 프레임 수) 추가.
 - 검증: `cargo test -p wipi_core`(게임 시계·치트), headless 속도 50/100/300% → changed 10/19/47, Android AVD와 iOS 시뮬레이터(iPhone Duo)에서
   데모로 레이아웃 3종·크기·3× 속도·검색 → 좁히기(1개) → 저장 → 고정 → 재시작 후 복원(고정 꺼짐)까지 확인. 실기기는 미검증.
 

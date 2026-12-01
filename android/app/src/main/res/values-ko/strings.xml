@@ -71,7 +71,7 @@
     <string name="keypad_size_large">크게</string>
     <string name="settings_game_speed">게임 속도</string>
     <string name="settings_game_speed_footer">게임 안의 시간을 빠르게 또는 느리게 흘립니다. 기기 성능이 한계인 장면은 더 빨라지지 않고, 소리는 원래 속도로 나옵니다.</string>
-    <string name="cheat_unsupported">이 게임은 메모리 치트를 지원하지 않습니다. 에뮬레이션 CPU로 도는 게임(KTF·LG U+ 타이틀 대부분)에서 쓸 수 있고, SK-VM·J2ME처럼 자바로만 도는 게임에서는 쓸 수 없습니다.</string>
+    <string name="cheat_unsupported">지금은 이 게임에서 치트를 쓸 수 없습니다. 게임이 시작된 뒤 다시 열어 주세요.</string>
     <string name="cheat_search_header">값 찾기</string>
     <string name="cheat_howto">게임에 보이는 숫자(돈·체력 등)를 검색하세요. 게임에서 그 값을 바꾼 뒤 새 값으로 좁히기를 반복해 후보를 몇 개로 줄이고, 주소를 저장하면 값을 고쳐 쓰거나 고정할 수 있습니다.</string>
     <string name="cheat_value">값</string>

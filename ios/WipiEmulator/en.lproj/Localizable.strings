@@ -68,7 +68,7 @@
 "keypad_size_large" = "Large";
 "settings_game_speed" = "Game speed";
 "settings_game_speed_footer" = "Runs the game's clock faster or slower. Scenes already limited by the device won't get faster, and sound plays at its original speed.";
-"cheat_unsupported" = "This game doesn't support memory cheats. They work with games that run on the emulated CPU (most KTF and LG U+ titles), not with Java-only games such as SK-VM or J2ME.";
+"cheat_unsupported" = "Cheats aren't available for this game right now. Open them again once the game has started.";
 "cheat_search_header" = "Find a value";
 "cheat_howto" = "Search for a number you see in the game (money, HP…). Then change it in the game and narrow the candidates with the new number. Repeat until a few are left, save the address, and you can rewrite or freeze its value.";
 "cheat_value" = "Value";
