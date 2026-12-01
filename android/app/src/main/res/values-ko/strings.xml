@@ -75,6 +75,7 @@
     <string name="cheat_search_header">값 찾기</string>
     <string name="cheat_howto">게임에 보이는 숫자(돈·체력 등)를 검색하세요. 게임에서 그 값을 바꾼 뒤 새 값으로 좁히기를 반복해 후보를 몇 개로 줄이고, 주소를 저장하면 값을 고쳐 쓰거나 고정할 수 있습니다.</string>
     <string name="cheat_value">값</string>
+    <string name="cheat_width_auto">자동</string>
     <string name="cheat_width_bytes">%1$d바이트</string>
     <string name="cheat_new_search">새 검색</string>
     <string name="cheat_refine">좁히기</string>

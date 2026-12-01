@@ -235,20 +235,21 @@ pub extern "C" fn wipi_cheat_search(value: u32, width: u8, refine: bool) -> i64 
     session::cheat_search(value, width as usize, refine).map_or(-1, |count| count as i64)
 }
 
-/// 검색 후보 앞쪽 `capacity`개의 주소와 현재 값을 채우고 채운 개수를 반환한다.
+/// 검색 후보 앞쪽 `capacity`개의 주소·폭(바이트)·현재 값을 채우고 채운 개수를 반환한다.
 ///
 /// # Safety
-/// `out_addresses`와 `out_values`는 각각 `capacity`개의 u32를 쓸 수 있는 버퍼여야 한다.
+/// `out_addresses`·`out_values`는 `capacity`개의 u32를, `out_widths`는 `capacity`개의 u8을 쓸 수 있는 버퍼여야 한다.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn wipi_cheat_results(out_addresses: *mut u32, out_values: *mut u32, capacity: usize) -> usize {
-    if out_addresses.is_null() || out_values.is_null() {
+pub unsafe extern "C" fn wipi_cheat_results(out_addresses: *mut u32, out_widths: *mut u8, out_values: *mut u32, capacity: usize) -> usize {
+    if out_addresses.is_null() || out_widths.is_null() || out_values.is_null() {
         return 0;
     }
     let results = session::cheat_results(capacity);
-    for (index, (address, value)) in results.iter().enumerate() {
+    for (index, &(address, width, value)) in results.iter().enumerate() {
         unsafe {
-            *out_addresses.add(index) = *address;
-            *out_values.add(index) = *value;
+            *out_addresses.add(index) = address;
+            *out_widths.add(index) = width as u8;
+            *out_values.add(index) = value;
         }
     }
 

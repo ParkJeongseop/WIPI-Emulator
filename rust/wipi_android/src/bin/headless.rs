@@ -140,7 +140,7 @@ fn run_session(game_path: &str, out_path: &str, data_dir: PathBuf, max_seconds: 
     }
     // WIE_CHEAT=<값>: 실행이 끝날 때 4바이트 값 검색 결과를 찍는다 (치트 경로 점검용)
     let cheat_value: Option<u32> = std::env::var("WIE_CHEAT").ok().and_then(|x| x.parse().ok());
-    // WIE_CHEAT_FREEZE=<초>:<값>:<새 값>: 그 초에 4바이트 값을 찾아 일치한 자리(16개 이하)를 새 값으로 고정하고,
+    // WIE_CHEAT_FREEZE=<초>:<값>:<새 값>: 그 초에 값을 자동 폭으로 찾아 일치한 자리(16개 이하)를 새 값으로 고정하고,
     // 끝날 때 마지막 프레임을 <prefix>_final.bmp로 남긴다 (치트 쓰기가 게임에 닿는지 점검용)
     let cheat_freeze: Option<(u64, u32, u32)> = std::env::var("WIE_CHEAT_FREEZE").ok().and_then(|x| {
         let mut parts = x.split(':').map(|part| part.parse().ok());
@@ -180,9 +180,12 @@ fn run_session(game_path: &str, out_path: &str, data_dir: PathBuf, max_seconds: 
         if let Some((at, value, new_value)) = cheat_freeze
             && at == second
         {
-            let matches = session::cheat_search(value, 4, false);
+            let matches = session::cheat_search(value, 0, false);
             let results = session::cheat_results(16);
-            let frozen = results.len() <= 16 && results.iter().all(|&(address, _)| session::cheat_freeze(address, 4, new_value));
+            let frozen = matches.is_some_and(|count| count <= 16)
+                && results
+                    .iter()
+                    .all(|&(address, width, _)| session::cheat_freeze(address, width, new_value));
             eprintln!("cheat freeze search({value})={matches:?} slots={results:x?} frozen={frozen}");
         }
         if let Some(error) = session::take_error() {

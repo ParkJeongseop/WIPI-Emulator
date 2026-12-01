@@ -62,10 +62,10 @@ object WipiNative {
     /** 실행 중인 타이틀이 메모리 치트를 지원하는지 */
     external fun nativeCheatSupported(): Boolean
 
-    /** 값 검색 (width 1·2·4바이트). refine이면 직전 후보를 좁힌다. 일치 수, 미지원이면 -1. */
+    /** 값 검색 (width 1·2·4바이트, 0 = 자동). refine이면 직전 후보를 좁힌다. 일치 수, 미지원이면 -1. */
     external fun nativeCheatSearch(value: Int, width: Int, refine: Boolean): Long
 
-    /** 검색 후보 앞쪽 limit개. 원소마다 상위 32비트 = 주소, 하위 32비트 = 현재 값. */
+    /** 검색 후보 앞쪽 limit개. 후보마다 두 원소: (상위 32비트 = 주소, 하위 32비트 = 현재 값), 폭(바이트). */
     external fun nativeCheatResults(limit: Int): LongArray?
 
     /** 주소의 현재 값 (0..=0xFFFFFFFF), 읽을 수 없으면 -1 */

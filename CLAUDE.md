@@ -337,7 +337,11 @@ iOS 타깃/폴더 WieApp → **WipiEmulator** (WieCore→WipiCore, 스킴/앱 �
     저장된 치트의 "현재 값"이 비면 다시 검색. 쓰기는 부호 있는 값으로 자리의 타입에 맞춰 넣는다.
     검증: J2ME 데모에서 MISS 값을 77로 고정 → 화면에 "MISS 77"(`WIE_SESSION=1 WIE_CHEAT_FREEZE=6:1:77`), SK-VM 교실이데아 검색 19ms(디버그 빌드).
   - FFI: iOS `wipi_cheat_supported/search/results/read/write/freeze/unfreeze`, Android `nativeCheat*`
-    (`nativeCheatResults`는 `주소<<32 | 값` LongArray, `nativeCheatRead`는 실패 시 -1). 4바이트 값은 부호 있는 수로, 1·2바이트는 부호 없이 표시.
+    (`nativeCheatResults`는 후보마다 `주소<<32 | 값`, 폭 두 원소인 LongArray, iOS `wipi_cheat_results`는 주소·폭·값 배열,
+    `nativeCheatRead`는 실패 시 -1). 4바이트 값은 부호 있는 수로, 1·2바이트는 부호 없이 표시.
+  - **검색 폭 기본값은 자동**(width 0, 2026-12-01 — GameGuardian Auto·ArtMoney 방식): 값이 들어가는 폭(1·2·4, 음수는 그 폭의 부호 범위)을
+    모두 찾고, 좁히기는 새 값이 들어가지 않는 폭의 후보를 버린다. 한 주소에 폭이 여럿 남으면 결과에는 가장 작은 폭 하나만(옆 바이트를 덮지 않게),
+    내부 후보는 모두 유지(값이 커지면 넓은 폭이 살아남게). 일치 수는 주소 수. 1·2·4바이트 직접 선택은 그대로 남겼다.
   - 저장: 게임 id별(iOS UserDefaults `cheats.<id>`, Android prefs). **고정 상태는 저장하지 않는다** — 재시작하면 주소가 바뀔 수 있어
     저장된 치트는 꺼진 채 복원되고, 행에 "현재 값"을 보여 줘 주소가 아직 맞는지 판단하게 한다. 게임 삭제 시 함께 지운다.
   - UI: 일시정지 오버레이의 "치트" 버튼 → iOS 시트(CheatView.swift) / Android 전체 화면(Cheats.kt). 목록은 앞 50개만.

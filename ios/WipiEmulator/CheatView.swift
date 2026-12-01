@@ -6,6 +6,7 @@ import SwiftUI
 /// 검색 후보 하나
 struct CheatResult: Identifiable {
     let address: UInt32
+    let width: Int
     let value: UInt32
 
     var id: UInt32 { address }
@@ -60,7 +61,6 @@ final class CheatModel: ObservableObject {
     @Published private(set) var busy = false
     /// 직전 검색의 일치 수 (nil = 아직 검색 안 함)
     @Published private(set) var matchCount: Int?
-    @Published private(set) var searchWidth = 4
     @Published private(set) var results: [CheatResult] = []
     @Published private(set) var saved: [SavedCheat] = []
     /// 저장된 치트 주소의 현재 값 (읽을 수 없는 주소는 없음)
@@ -97,7 +97,6 @@ final class CheatModel: ObservableObject {
             self.busy = false
             guard let count else { return }
             self.matchCount = count
-            if !refine { self.searchWidth = width }
             self.results = found
         }
     }
@@ -125,7 +124,7 @@ final class CheatModel: ObservableObject {
 
     func add(_ result: CheatResult) {
         guard !isSaved(result.address) else { return }
-        saved.append(SavedCheat(name: "", address: result.address, width: searchWidth, value: result.value))
+        saved.append(SavedCheat(name: "", address: result.address, width: result.width, value: result.value))
         current[result.address] = result.value
         persist()
     }
@@ -188,7 +187,8 @@ struct CheatView: View {
     @ObservedObject var model: CheatModel
 
     @State private var valueText = ""
-    @State private var width = 4
+    /// 0 = 자동 (값이 들어가는 모든 폭)
+    @State private var width = 0
 
     @Environment(\.dismiss) private var dismiss
 
@@ -224,6 +224,7 @@ struct CheatView: View {
                 TextField("cheat_value", text: $valueText)
                     .keyboardType(.numbersAndPunctuation)
                 Picker("cheat_value", selection: $width) {
+                    Text("cheat_width_auto").tag(0)
                     ForEach([4, 2, 1], id: \.self) { Text(verbatim: widthLabel($0)).tag($0) }
                 }
                 .pickerStyle(.segmented)
@@ -246,9 +247,14 @@ struct CheatView: View {
                 Section {
                     ForEach(model.results) { result in
                         HStack {
-                            Text(verbatim: String(format: "0x%08X", result.address))
+                            VStack(alignment: .leading) {
+                                Text(verbatim: String(format: "0x%08X", result.address))
+                                Text(verbatim: widthLabel(result.width))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
                             Spacer()
-                            Text(verbatim: cheatValueText(result.value, width: model.searchWidth))
+                            Text(verbatim: cheatValueText(result.value, width: result.width))
                             Button {
                                 model.add(result)
                             } label: {

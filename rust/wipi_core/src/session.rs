@@ -261,7 +261,7 @@ pub fn cheat_supported() -> bool {
     with_cheats(|_, _| ()).is_some()
 }
 
-/// 값 검색. `refine`이 false면 새 검색(`width` 1·2·4바이트), true면 직전 후보를 좁힌다.
+/// 값 검색. `refine`이 false면 새 검색(`width` 1·2·4바이트, 0이면 자동), true면 직전 후보를 좁힌다.
 /// 일치 수를 반환한다 — cheat::MAX_CANDIDATES를 넘으면 앞쪽 후보만 보관된 상태다.
 pub fn cheat_search(value: u32, width: usize, refine: bool) -> Option<u64> {
     with_cheats(move |cheats, target| {
@@ -273,8 +273,8 @@ pub fn cheat_search(value: u32, width: usize, refine: bool) -> Option<u64> {
     })
 }
 
-/// 검색 후보 앞쪽 `limit`개의 (주소, 현재 값)
-pub fn cheat_results(limit: usize) -> Vec<(u32, u32)> {
+/// 검색 후보 앞쪽 `limit`개의 (주소, 폭, 현재 값)
+pub fn cheat_results(limit: usize) -> Vec<(u32, usize, u32)> {
     with_cheats(move |cheats, target| cheats.results(target, limit)).unwrap_or_default()
 }
 

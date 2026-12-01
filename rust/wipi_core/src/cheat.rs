@@ -45,9 +45,10 @@ impl HeapSlots {
 
 #[derive(Default)]
 pub struct Cheats {
-    /// 현재 검색의 값 폭(1·2·4바이트)과 후보 주소
-    width: usize,
-    candidates: Vec<u32>,
+    /// 현재 검색의 후보 (주소, 폭) — 주소·폭 순으로 정렬. 자동 검색이면 한 주소에 폭이 여럿일 수 있다.
+    candidates: Vec<(u32, usize)>,
+    /// 자동 검색(폭을 정하지 않음): 값이 들어가는 폭의 후보만 남긴다
+    auto: bool,
     /// 고정 중인 주소 → (폭, 값). 매 tick 전에 다시 써 넣는다.
     frozen: BTreeMap<u32, (usize, u32)>,
     slots: HeapSlots,
@@ -55,6 +56,17 @@ pub struct Cheats {
 
 fn sanitize_width(width: usize) -> usize {
     if matches!(width, 1 | 2) { width } else { 4 }
+}
+
+/// 값이 `width`바이트에 들어가는지 (부호 없는 수로든 음수로든)
+fn fits(value: u32, width: usize) -> bool {
+    if width >= 4 {
+        return true;
+    }
+    let limit = 1i64 << (8 * width);
+    let signed = i64::from(value as i32);
+
+    i64::from(value) < limit || (-limit / 2..0).contains(&signed)
 }
 
 fn mask(value: u32, width: usize) -> u32 {
@@ -84,33 +96,52 @@ fn signed(value: u32, width: usize) -> i64 {
 }
 
 impl Cheats {
-    /// 새 검색: `width`바이트 값이 `value`인 자리를 모두 찾는다. 게스트 메모리는 게임 데이터 영역의
-    /// 정렬된 위치를, 자바 힙은 그 폭의 타입인 필드·배열 원소를 본다.
-    /// 일치 수를 반환한다 (MAX_CANDIDATES를 넘으면 앞쪽만 보관).
+    /// 새 검색: 값이 `value`인 자리를 모두 찾는다. `width`가 1·2·4면 그 폭만, 0이면 값이 들어가는 폭을
+    /// 모두(자동) 본다. 게스트 메모리는 게임 데이터 영역의 정렬된 위치를, 자바 힙은 그 폭의 타입인
+    /// 필드·배열 원소를 본다. 일치한 자리 수를 반환한다 (MAX_CANDIDATES를 넘으면 앞쪽만 보관).
     pub fn search(&mut self, target: Target, value: u32, width: usize) -> u64 {
-        let width = sanitize_width(width);
-        self.width = width;
+        self.auto = width == 0;
+        let widths = if self.auto {
+            [1, 2, 4].into_iter().filter(|&width| fits(value, width)).collect::<Vec<_>>()
+        } else {
+            vec![sanitize_width(width)]
+        };
         self.candidates.clear();
 
-        match target {
-            Target::Memory(memory) => self.search_memory(memory, mask(value, width), width),
+        let matches = match target {
+            Target::Memory(memory) => widths.iter().map(|&width| self.search_memory(memory, mask(value, width), width)).sum(),
             Target::Heap(heap) => {
-                let value = mask(value, width);
                 let mut matches = 0u64;
                 let mut found = Vec::new();
                 let _ = heap.visit_integers(&mut |slot, descriptor, slot_value| {
-                    if descriptor_width(descriptor) == width && mask(slot_value as u32, width) == value {
+                    let width = descriptor_width(descriptor);
+                    if widths.contains(&width) && mask(slot_value as u32, width) == mask(value, width) {
                         matches += 1;
                         if found.len() < MAX_CANDIDATES {
                             found.push((slot, descriptor));
                         }
                     }
                 });
-                self.candidates = found.into_iter().map(|(slot, descriptor)| self.slots.number(slot, descriptor)).collect();
+                self.candidates = found
+                    .into_iter()
+                    .map(|(slot, descriptor)| (self.slots.number(slot, descriptor), descriptor_width(descriptor)))
+                    .collect();
 
                 matches
             }
+        };
+        self.candidates.sort_unstable();
+
+        if matches > self.candidates.len() as u64 {
+            matches
+        } else {
+            self.address_count()
         }
+    }
+
+    /// 후보가 가리키는 주소 수 (한 주소의 여러 폭은 하나로 센다)
+    fn address_count(&self) -> u64 {
+        self.candidates.chunk_by(|a, b| a.0 == b.0).count() as u64
     }
 
     fn search_memory(&mut self, memory: &dyn GuestMemory, value: u32, width: usize) -> u64 {
@@ -130,7 +161,7 @@ impl Cheats {
                     if value == needle {
                         matches += 1;
                         if self.candidates.len() < MAX_CANDIDATES {
-                            self.candidates.push(address + (index * width) as u32);
+                            self.candidates.push((address + (index * width) as u32, width));
                         }
                     }
                 }
@@ -141,46 +172,60 @@ impl Cheats {
         matches
     }
 
-    /// 좁히기: 직전 검색의 후보 중 지금 값이 `value`인 것만 남긴다. 남은 수를 반환한다.
+    /// 좁히기: 직전 검색의 후보 중 지금 값이 `value`인 것만 남긴다. 남은 주소 수를 반환한다.
     pub fn refine(&mut self, target: Target, value: u32) -> u64 {
-        let width = self.width;
-        let value = mask(value, width);
-        let values = self.read_many(&target, &self.candidates.clone(), width);
+        let values = self.read_many(&target, &self.candidates);
+        let auto = self.auto;
         let mut values = values.into_iter();
-        self.candidates.retain(|_| values.next().flatten() == Some(value));
+        self.candidates
+            .retain(|&(_, width)| values.next().flatten() == Some(mask(value, width)) && (!auto || fits(value, width)));
 
-        self.candidates.len() as u64
+        self.address_count()
     }
 
-    /// 후보 앞쪽 `limit`개의 (주소, 현재 값)
-    pub fn results(&self, target: Target, limit: usize) -> Vec<(u32, u32)> {
-        let addresses = self.candidates.iter().take(limit).copied().collect::<Vec<_>>();
-        let values = self.read_many(&target, &addresses, self.width);
+    /// 후보 앞쪽 `limit`개 주소의 (주소, 폭, 현재 값). 한 주소에 폭이 여럿 남아 있으면 가장 작은 폭 —
+    /// 쓸 때 옆 바이트를 건드리지 않는다.
+    pub fn results(&self, target: Target, limit: usize) -> Vec<(u32, usize, u32)> {
+        let candidates = self
+            .candidates
+            .chunk_by(|a, b| a.0 == b.0)
+            .take(limit)
+            .map(|same| same[0])
+            .collect::<Vec<_>>();
+        let values = self.read_many(&target, &candidates);
 
-        addresses.into_iter().zip(values).filter_map(|(address, value)| Some((address, value?))).collect()
+        candidates
+            .into_iter()
+            .zip(values)
+            .filter_map(|((address, width), value)| Some((address, width, value?)))
+            .collect()
     }
 
-    fn read_many(&self, target: &Target, addresses: &[u32], width: usize) -> Vec<Option<u32>> {
+    fn read_many(&self, target: &Target, candidates: &[(u32, usize)]) -> Vec<Option<u32>> {
         match target {
-            Target::Memory(memory) => addresses.iter().map(|&address| read_memory(&**memory, address, width)).collect(),
+            Target::Memory(memory) => candidates
+                .iter()
+                .map(|&(address, width)| read_memory(&**memory, address, width))
+                .collect(),
             Target::Heap(heap) => {
-                let slots = addresses
+                let slots = candidates
                     .iter()
-                    .map(|&number| self.slots.get(number).map(|(slot, _)| slot.clone()))
+                    .map(|&(number, _)| self.slots.get(number).map(|(slot, _)| slot.clone()))
                     .collect::<Vec<_>>();
                 let known = slots.iter().flatten().cloned().collect::<Vec<_>>();
                 let mut values = heap.get_integers(&known).unwrap_or_else(|_| vec![None; known.len()]).into_iter();
 
                 slots
                     .iter()
-                    .map(|slot| slot.as_ref().and_then(|_| values.next().flatten()).map(|value| mask(value as u32, width)))
+                    .zip(candidates)
+                    .map(|(slot, &(_, width))| slot.as_ref().and_then(|_| values.next().flatten()).map(|value| mask(value as u32, width)))
                     .collect()
             }
         }
     }
 
     pub fn read(&self, target: Target, address: u32, width: usize) -> Option<u32> {
-        self.read_many(&target, &[address], sanitize_width(width)).remove(0)
+        self.read_many(&target, &[(address, sanitize_width(width))]).remove(0)
     }
 
     pub fn write(&self, target: Target, address: u32, width: usize, value: u32) -> bool {
@@ -295,13 +340,16 @@ mod tests {
         assert!(cheats.write(Target::Memory(&mut memory), BASE + 0x102, 4, 1234));
 
         assert_eq!(cheats.search(Target::Memory(&mut memory), 1234, 4), 3);
-        assert_eq!(cheats.results(Target::Memory(&mut memory), 10), [(gold, 1234), (decoy, 1234), (far, 1234)]);
+        assert_eq!(
+            cheats.results(Target::Memory(&mut memory), 10),
+            [(gold, 4, 1234), (decoy, 4, 1234), (far, 4, 1234)]
+        );
         assert_eq!(cheats.results(Target::Memory(&mut memory), 2).len(), 2);
 
         // 게임이 값을 바꾼 뒤 좁히기
         cheats.write(Target::Memory(&mut memory), gold, 4, 1200);
         assert_eq!(cheats.refine(Target::Memory(&mut memory), 1200), 1);
-        assert_eq!(cheats.results(Target::Memory(&mut memory), 10), [(gold, 1200)]);
+        assert_eq!(cheats.results(Target::Memory(&mut memory), 10), [(gold, 4, 1200)]);
 
         // 고정: 게임이 덮어써도 apply가 되돌린다
         assert!(cheats.freeze(Target::Memory(&mut memory), gold, 4, 9999));
@@ -320,6 +368,39 @@ mod tests {
         assert_eq!(cheats.read(Target::Memory(&mut memory), BASE + 0x200, 2), Some(0xff));
         assert_eq!(cheats.search(Target::Memory(&mut memory), 0x1_00ff, 2), 1);
         assert_eq!(cheats.search(Target::Memory(&mut memory), 0xff, 1), 1);
+    }
+
+    #[test]
+    fn automatic_width() {
+        let mut memory = TestMemory {
+            bytes: vec![0; 0x100],
+            ranges: vec![BASE..BASE + 0x80, BASE + 0x80..BASE + 0x100],
+        };
+        let mut cheats = Cheats::default();
+        // 1바이트 7(옆 바이트가 차 있어 더 넓은 폭으로는 7이 아님)과 4바이트 7
+        let (small, wide) = (BASE + 0x11, BASE + 0x40);
+        cheats.write(Target::Memory(&mut memory), BASE + 0x10, 4, 0x0909_0709);
+        cheats.write(Target::Memory(&mut memory), wide, 4, 7);
+
+        // 한 주소는 한 번만 세고, 결과는 가장 작은 폭으로 보인다
+        assert_eq!(cheats.search(Target::Memory(&mut memory), 7, 0), 2);
+        assert_eq!(cheats.results(Target::Memory(&mut memory), 10), [(small, 1, 7), (wide, 1, 7)]);
+
+        // 값이 커지면 그 값이 들어가는 폭만 남는다: 300은 1바이트에 들어가지 않는다
+        cheats.write(Target::Memory(&mut memory), wide, 4, 300);
+        assert_eq!(cheats.refine(Target::Memory(&mut memory), 300), 1);
+        assert_eq!(cheats.results(Target::Memory(&mut memory), 10), [(wide, 2, 300)]);
+        cheats.write(Target::Memory(&mut memory), wide, 4, 70_000);
+        assert_eq!(cheats.refine(Target::Memory(&mut memory), 70_000), 1);
+        assert_eq!(cheats.results(Target::Memory(&mut memory), 10), [(wide, 4, 70_000)]);
+
+        // 음수는 그 폭의 부호 있는 범위에 들어가면 찾는다: 2바이트 -2는 아래 바이트도 -2라 1바이트로 보인다
+        cheats.write(Target::Memory(&mut memory), BASE + 0x80, 2, 0xfffe);
+        assert_eq!(cheats.search(Target::Memory(&mut memory), (-2i32) as u32, 0), 1);
+        assert_eq!(cheats.results(Target::Memory(&mut memory), 10), [(BASE + 0x80, 1, 0xfe)]);
+        cheats.write(Target::Memory(&mut memory), BASE + 0x80, 2, 0xff00);
+        assert_eq!(cheats.refine(Target::Memory(&mut memory), (-256i32) as u32), 1);
+        assert_eq!(cheats.results(Target::Memory(&mut memory), 10), [(BASE + 0x80, 2, 0xff00)]);
     }
 
     /// 정수 자리 몇 개를 가진 자바 힙. 자리가 사라진 경우를 흉내 내려고 지울 수 있다.
@@ -346,7 +427,10 @@ mod tests {
 
     #[test]
     fn java_heap_values() {
-        let score = HeapSlot::Static { class: "Game".into(), index: 0 };
+        let score = HeapSlot::Static {
+            class: "Game".into(),
+            index: 0,
+        };
         let lives = HeapSlot::Object { identity: 0x100, index: 2 };
         let level = HeapSlot::Object { identity: 0x200, index: 7 };
         let heap = TestHeap {
@@ -366,9 +450,10 @@ mod tests {
         assert_eq!(results.len(), 1);
         let lives_number = results[0].0;
 
-        // 같은 자리는 다시 찾아도 같은 번호
-        cheats.search(Target::Heap(&heap), 3, 1);
-        assert_eq!(cheats.results(Target::Heap(&heap), 10), [(lives_number, 3)]);
+        // 같은 자리는 다시 찾아도 같은 번호. 자동 검색은 값이 들어가는 모든 타입을 본다
+        assert_eq!(cheats.search(Target::Heap(&heap), 3, 0), 2);
+        assert!(cheats.results(Target::Heap(&heap), 10).contains(&(lives_number, 1, 3)));
+        assert_eq!(cheats.search(Target::Heap(&heap), 500, 0), 2);
 
         // 쓰기는 부호 있는 값으로: 0xff는 byte -1
         assert!(cheats.write(Target::Heap(&heap), lives_number, 1, 0xff));

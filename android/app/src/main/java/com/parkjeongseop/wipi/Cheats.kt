@@ -71,10 +71,11 @@ private const val RESULT_LIMIT = 50
 /** 코어가 보관하는 후보 수 상한 (wipi_core::cheat::MAX_CANDIDATES) */
 private const val MAX_CANDIDATES = 1_000_000L
 
-private val WIDTHS = listOf(4, 2, 1)
+/** 검색 폭: 0 = 자동(값이 들어가는 모든 폭) */
+private val WIDTHS = listOf(0, 4, 2, 1)
 
-/** 검색 후보 하나. 주소·값은 u32 비트 패턴. */
-data class CheatResult(val address: Int, val value: Int)
+/** 검색 후보 하나. 주소·값은 u32 비트 패턴, 폭은 바이트. */
+data class CheatResult(val address: Int, val width: Int, val value: Int)
 
 /** 저장된 치트. 주소가 곧 식별자다 (코어의 고정 목록도 주소로 구분). */
 data class SavedCheat(val name: String, val address: Int, val width: Int, val value: Int, val frozen: Boolean)
@@ -107,8 +108,6 @@ class CheatState(context: Context, private val gameId: String) {
     /** 직전 검색의 일치 수 (null = 아직 검색 안 함) */
     var matchCount by mutableStateOf<Long?>(null)
         private set
-    var searchWidth by mutableIntStateOf(4)
-        private set
     var results by mutableStateOf<List<CheatResult>>(emptyList())
         private set
     val saved = mutableStateListOf<SavedCheat>()
@@ -130,8 +129,11 @@ class CheatState(context: Context, private val gameId: String) {
         }
     }
 
+    // 후보마다 두 원소: (주소 << 32 | 값), 폭
     private fun readResults(): List<CheatResult> =
-        WipiNative.nativeCheatResults(RESULT_LIMIT)?.map { CheatResult((it ushr 32).toInt(), it.toInt()) } ?: emptyList()
+        WipiNative.nativeCheatResults(RESULT_LIMIT)?.toList()?.chunked(2)?.map { (packed, width) ->
+            CheatResult((packed ushr 32).toInt(), width.toInt(), packed.toInt())
+        } ?: emptyList()
 
     fun search(value: Int, width: Int, refine: Boolean) {
         busy = true
@@ -139,7 +141,6 @@ class CheatState(context: Context, private val gameId: String) {
             busy = false
             if (count >= 0) {
                 matchCount = count
-                if (!refine) searchWidth = width
                 results = found
             }
         }
@@ -158,7 +159,7 @@ class CheatState(context: Context, private val gameId: String) {
 
     fun add(result: CheatResult) {
         if (saved.none { it.address == result.address }) {
-            saved += SavedCheat("", result.address, searchWidth, result.value, false)
+            saved += SavedCheat("", result.address, result.width, result.value, false)
             current = current + (result.address to result.value)
             persist()
         }
@@ -289,7 +290,7 @@ private fun Note(text: String) {
 @Composable
 private fun CheatList(state: CheatState, innerPadding: PaddingValues) {
     var valueText by rememberSaveable { mutableStateOf("") }
-    var width by rememberSaveable { mutableIntStateOf(4) }
+    var width by rememberSaveable { mutableIntStateOf(0) }
     val value = parseCheatValue(valueText)
     val matchCount = state.matchCount
 
@@ -320,7 +321,7 @@ private fun CheatList(state: CheatState, innerPadding: PaddingValues) {
                         onClick = { width = option },
                         shape = SegmentedButtonDefaults.itemShape(index, WIDTHS.size),
                         icon = {},
-                    ) { Text(stringResource(R.string.cheat_width_bytes, option)) }
+                    ) { Text(if (option == 0) stringResource(R.string.cheat_width_auto) else stringResource(R.string.cheat_width_bytes, option)) }
                 }
             }
         }
@@ -356,8 +357,15 @@ private fun CheatList(state: CheatState, innerPadding: PaddingValues) {
         items(state.results, key = { "result-${it.address}" }) { result ->
             val isSaved = state.saved.any { it.address == result.address }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("0x%08X".format(result.address), fontFamily = FontFamily.Monospace, modifier = Modifier.weight(1f))
-                Text(cheatValueText(result.value, state.searchWidth), fontFamily = FontFamily.Monospace)
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("0x%08X".format(result.address), fontFamily = FontFamily.Monospace)
+                    Text(
+                        stringResource(R.string.cheat_width_bytes, result.width),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Text(cheatValueText(result.value, result.width), fontFamily = FontFamily.Monospace)
                 IconButton(onClick = { state.add(result) }, enabled = !isSaved) {
                     Icon(if (isSaved) Icons.Filled.Check else Icons.Filled.Add, stringResource(R.string.cheat_add))
                 }

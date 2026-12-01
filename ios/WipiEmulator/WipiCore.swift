@@ -113,18 +113,19 @@ enum WipiCore {
         wipi_cheat_supported()
     }
 
-    /// 값 검색 (width 1·2·4바이트). refine이면 직전 후보를 좁힌다. 일치 수, 미지원이면 nil.
+    /// 값 검색 (width 1·2·4바이트, 0 = 자동). refine이면 직전 후보를 좁힌다. 일치 수, 미지원이면 nil.
     static func cheatSearch(value: UInt32, width: Int, refine: Bool) -> Int? {
         let count = wipi_cheat_search(value, UInt8(width), refine)
         return count < 0 ? nil : Int(count)
     }
 
-    /// 검색 후보 앞쪽 limit개의 주소와 현재 값
+    /// 검색 후보 앞쪽 limit개의 주소·폭·현재 값
     static func cheatResults(limit: Int) -> [CheatResult] {
         var addresses = [UInt32](repeating: 0, count: limit)
+        var widths = [UInt8](repeating: 0, count: limit)
         var values = [UInt32](repeating: 0, count: limit)
-        let count = wipi_cheat_results(&addresses, &values, limit)
-        return (0..<count).map { CheatResult(address: addresses[$0], value: values[$0]) }
+        let count = wipi_cheat_results(&addresses, &widths, &values, limit)
+        return (0..<count).map { CheatResult(address: addresses[$0], width: Int(widths[$0]), value: values[$0]) }
     }
 
     /// 주소의 현재 값 (읽을 수 없으면 nil)

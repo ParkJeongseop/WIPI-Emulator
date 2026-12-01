@@ -80,14 +80,15 @@ void wipi_set_speed(uint32_t percent);
 bool wipi_cheat_supported(void);
 
 // Searches for a value. With refine false, starts a new search for a value of
-// `width` (1, 2 or 4) bytes; with refine true, narrows the previous candidates
+// `width` (1, 2 or 4) bytes, or of any width the value fits with width 0;
+// with refine true, narrows the previous candidates
 // to those now holding `value`. Returns the number of matches, or -1 when
 // unsupported. Past 1,000,000 matches only the first ones are kept.
 int64_t wipi_cheat_search(uint32_t value, uint8_t width, bool refine);
 
-// Fills the first `capacity` candidates' addresses and current values and
-// returns how many were written.
-size_t wipi_cheat_results(uint32_t *out_addresses, uint32_t *out_values, size_t capacity);
+// Fills the first `capacity` candidates' addresses, widths in bytes and
+// current values, and returns how many were written.
+size_t wipi_cheat_results(uint32_t *out_addresses, uint8_t *out_widths, uint32_t *out_values, size_t capacity);
 
 // Reads the current value at an address. Returns false when unreadable.
 bool wipi_cheat_read(uint32_t address, uint8_t width, uint32_t *out_value);

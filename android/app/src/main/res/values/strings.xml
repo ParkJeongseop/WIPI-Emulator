@@ -75,6 +75,7 @@
     <string name="cheat_search_header">Find a value</string>
     <string name="cheat_howto">Search for a number you see in the game (money, HP…). Then change it in the game and narrow the candidates with the new number. Repeat until a few are left, save the address, and you can rewrite or freeze its value.</string>
     <string name="cheat_value">Value</string>
+    <string name="cheat_width_auto">Auto</string>
     <string name="cheat_width_bytes">%1$d-byte</string>
     <string name="cheat_new_search">New search</string>
     <string name="cheat_refine">Narrow down</string>

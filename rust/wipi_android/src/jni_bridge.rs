@@ -190,12 +190,12 @@ pub extern "system" fn Java_com_parkjeongseop_wipi_WipiNative_nativeCheatSearch(
     session::cheat_search(value as u32, width as usize, refine != 0).map_or(-1, |count| count as jlong)
 }
 
-/// 검색 후보 앞쪽 `limit`개. 원소마다 상위 32비트 = 주소, 하위 32비트 = 현재 값.
+/// 검색 후보 앞쪽 `limit`개. 후보마다 두 원소: (상위 32비트 = 주소, 하위 32비트 = 현재 값), 폭(바이트).
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_com_parkjeongseop_wipi_WipiNative_nativeCheatResults(env: JNIEnv, _class: JClass, limit: jint) -> jlongArray {
     let results: Vec<jlong> = session::cheat_results(limit.max(0) as usize)
         .into_iter()
-        .map(|(address, value)| ((address as jlong) << 32) | value as jlong)
+        .flat_map(|(address, width, value)| [((address as jlong) << 32) | value as jlong, width as jlong])
         .collect();
     let array = env
         .new_long_array(results.len() as _)
