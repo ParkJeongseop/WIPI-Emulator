@@ -91,4 +91,17 @@
     <string name="cheat_write">Write</string>
     <string name="cheat_freeze">Freeze</string>
     <string name="cheat_current">now %1$s</string>
+    <string name="settings_controls">Controller and keyboard</string>
+    <string name="settings_controls_desc">Choose which button presses each phone key</string>
+    <string name="controls_title">Buttons</string>
+    <string name="controls_footer">Tap a phone key, then press a keyboard key or controller button to use for it. A button can press only one phone key. The left stick always moves.</string>
+    <string name="controls_none">Not assigned</string>
+    <string name="controls_reset">Reset to defaults</string>
+    <string name="controls_press">Press a button for %1$s</string>
+    <string name="controls_current">Now: %1$s</string>
+    <string name="controls_clear">Clear</string>
+    <string name="phone_key_soft_left">Left soft key</string>
+    <string name="phone_key_soft_right">Right soft key</string>
+    <string name="phone_key_call">Call</string>
+    <string name="phone_key_hangup">End</string>
 </resources>

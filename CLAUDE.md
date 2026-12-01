@@ -337,6 +337,14 @@ iOS 타깃/폴더 WieApp → **WipiEmulator** (WieCore→WipiCore, 스킴/앱 �
   - 저장: 게임 id별(iOS UserDefaults `cheats.<id>`, Android prefs). **고정 상태는 저장하지 않는다** — 재시작하면 주소가 바뀔 수 있어
     저장된 치트는 꺼진 채 복원되고, 행에 "현재 값"을 보여 줘 주소가 아직 맞는지 판단하게 한다. 게임 삭제 시 함께 지운다.
   - UI: 일시정지 오버레이의 "치트" 버튼 → iOS 시트(CheatView.swift) / Android 전체 화면(Cheats.kt). 목록은 앞 50개만.
+- **버튼 지정**(2026-12-01): 설정 > 키패드 > "컨트롤러·키보드" → 휴대폰 키 22개 목록, 행을 누르고 키보드 키/컨트롤러 버튼을 누르면 그 키에 지정
+  (한 버튼은 한 휴대폰 키만, 다른 키에 있던 지정은 옮겨진다), 지우기·기본값 복원. 기본값은 이전 고정 매핑과 같다. 왼쪽 스틱은 항상 방향키.
+  - Android `Controls.kt`: `ButtonMap`(키 코드 → 키, prefs `buttonMap` = "코드=키;…"), 지정 대기는 `KeyCapture.listener`를
+    `MainActivity.dispatchKeyEvent`가 먼저 본다(다이얼로그 창은 키를 가져가므로 화면 안 오버레이). 뒤로·홈·음량·전원은 지정 불가.
+  - iOS `ControllerInput.shared`가 앱 시작부터 붙어 있고 게임 화면에서만 `active`. id는 `kb:<HID 사용 코드>`·`pad:<버튼>`,
+    UserDefaults `buttonMap`. `ControlsView`가 `capture`를 건다.
+  - 두 입력이 같은 키를 누르면 둘 다 놓을 때 키를 뗀다(입력별 보유 수). 놓을 때는 누를 때의 키를 놓는다.
+  - 검증: AVD에서 지정 화면·대기 오버레이·`adb input keyevent`로 지정 저장, 게임에서 새 키와 기존 키 동작. iOS는 타입 검사만(부팅된 시뮬레이터 없음).
 - **모드**: 별도 기능 없음 — 아카이브는 서명 검사 없이 그대로 로드되므로 수정한 zip/jar을 임포트하면 된다.
 - **headless**: `WIE_SPEED=<퍼센트>`, `WIE_CHEAT=<값>`(검색 결과 개수 출력), 초당 줄에 `changed=`(내용이 바뀐 프레임 수) 추가.
 - 검증: `cargo test -p wipi_core`(게임 시계·치트), headless 속도 50/100/300% → changed 10/19/47, Android AVD와 iOS 시뮬레이터(iPhone Duo)에서

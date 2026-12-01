@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material.icons.filled.Vibration
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -110,6 +111,15 @@ class Settings(context: Context) {
             prefs.edit { putInt("gameSpeed", value) }
         }
 
+    /** 하드웨어 버튼 → 휴대폰 키 (ButtonMap 형식) */
+    private val buttonMapState = mutableStateOf(ButtonMap.decode(prefs.getString("buttonMap", null)))
+    var buttonMap: Map<Int, String>
+        get() = buttonMapState.value
+        set(value) {
+            buttonMapState.value = value
+            prefs.edit { putString("buttonMap", ButtonMap.encode(value)) }
+        }
+
     /** 현재 설정 기준 유효 볼륨 (pcm, midi — 사운드 off면 0) */
     fun effectiveVolumes(): Pair<Float, Float> =
         if (soundEnabled) pcmVolume to midiVolume else 0f to 0f
@@ -137,7 +147,7 @@ val GAME_SPEEDS = listOf(50, 100, 150, 200, 300)
 
 // ── 설정 플로우: 설정 ⇄ 고지 목록 ⇄ 라이선스 상세 ──
 
-private enum class SettingsPage { Settings, Licenses }
+private enum class SettingsPage { Settings, Controls, Licenses }
 
 @Composable
 fun SettingsFlow(settings: Settings, onVolumeChanged: () -> Unit, onSpeedChanged: () -> Unit, onClose: () -> Unit) {
@@ -147,7 +157,7 @@ fun SettingsFlow(settings: Settings, onVolumeChanged: () -> Unit, onSpeedChanged
     BackHandler {
         when {
             detail != null -> detail = null
-            page == SettingsPage.Licenses -> page = SettingsPage.Settings
+            page != SettingsPage.Settings -> page = SettingsPage.Settings
             else -> onClose()
         }
     }
@@ -158,10 +168,12 @@ fun SettingsFlow(settings: Settings, onVolumeChanged: () -> Unit, onSpeedChanged
             onSelect = { detail = it },
             onBack = { page = SettingsPage.Settings },
         )
+        page == SettingsPage.Controls -> ControlsPage(settings, onBack = { page = SettingsPage.Settings })
         else -> SettingsPage(
             settings = settings,
             onVolumeChanged = onVolumeChanged,
             onSpeedChanged = onSpeedChanged,
+            onShowControls = { page = SettingsPage.Controls },
             onShowLicenses = { page = SettingsPage.Licenses },
             onBack = onClose,
         )
@@ -170,7 +182,7 @@ fun SettingsFlow(settings: Settings, onVolumeChanged: () -> Unit, onSpeedChanged
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SettingsScaffold(title: String, onBack: () -> Unit, content: @Composable (Modifier) -> Unit) {
+internal fun SettingsScaffold(title: String, onBack: () -> Unit, content: @Composable (Modifier) -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
@@ -235,6 +247,7 @@ private fun SettingsPage(
     settings: Settings,
     onVolumeChanged: () -> Unit,
     onSpeedChanged: () -> Unit,
+    onShowControls: () -> Unit,
     onShowLicenses: () -> Unit,
     onBack: () -> Unit,
 ) {
@@ -352,6 +365,13 @@ private fun SettingsPage(
                 selected = settings.keypadSize,
                 label = { stringResource(it.labelRes) },
                 onSelect = { settings.keypadSize = it },
+            )
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.settings_controls)) },
+                supportingContent = { Text(stringResource(R.string.settings_controls_desc)) },
+                leadingContent = { Icon(Icons.Filled.SportsEsports, null) },
+                trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
+                modifier = Modifier.clickable(onClick = onShowControls),
             )
 
             CategoryHeader(stringResource(R.string.settings_performance_header))

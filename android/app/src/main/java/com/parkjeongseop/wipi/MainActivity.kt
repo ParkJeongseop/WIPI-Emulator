@@ -214,6 +214,8 @@ class MainActivity : ComponentActivity() {
 
     /** 게임 로드 및 에뮬레이터 시작 + 사운드·속도 설정 적용 */
     private fun start(bytes: ByteArray, filename: String, dataDir: File, screenMode: Int): Boolean {
+        heldSources.clear()
+        keyHolds.clear()
         val ok = WipiNative.nativeStart(bytes, filename, dataDir.absolutePath, soundfontPath(), screenMode)
         if (ok) {
             val (pcm, midi) = settings.effectiveVolumes()
@@ -236,68 +238,57 @@ class MainActivity : ComponentActivity() {
         ""
     }
 
-    // ── 하드웨어 입력: 키보드(wie_cli 배치) + 게임패드 버튼 ──
+    // ── 하드웨어 입력: 키보드·게임패드 버튼은 설정의 버튼 지정(ButtonMap), 왼쪽 스틱은 방향키 ──
 
-    private val hardwareKeyMap = mapOf(
-        KeyEvent.KEYCODE_DPAD_UP to "UP",
-        KeyEvent.KEYCODE_DPAD_DOWN to "DOWN",
-        KeyEvent.KEYCODE_DPAD_LEFT to "LEFT",
-        KeyEvent.KEYCODE_DPAD_RIGHT to "RIGHT",
-        KeyEvent.KEYCODE_DPAD_CENTER to "OK",
-        KeyEvent.KEYCODE_ENTER to "OK",
-        KeyEvent.KEYCODE_SPACE to "OK",
-        KeyEvent.KEYCODE_1 to "1",
-        KeyEvent.KEYCODE_2 to "2",
-        KeyEvent.KEYCODE_3 to "3",
-        KeyEvent.KEYCODE_Q to "4",
-        KeyEvent.KEYCODE_W to "5",
-        KeyEvent.KEYCODE_E to "6",
-        KeyEvent.KEYCODE_A to "7",
-        KeyEvent.KEYCODE_S to "8",
-        KeyEvent.KEYCODE_D to "9",
-        KeyEvent.KEYCODE_Z to "*",
-        KeyEvent.KEYCODE_X to "0",
-        KeyEvent.KEYCODE_C to "#",
-        KeyEvent.KEYCODE_4 to "4",
-        KeyEvent.KEYCODE_5 to "5",
-        KeyEvent.KEYCODE_6 to "6",
-        KeyEvent.KEYCODE_7 to "7",
-        KeyEvent.KEYCODE_8 to "8",
-        KeyEvent.KEYCODE_9 to "9",
-        KeyEvent.KEYCODE_0 to "0",
-        KeyEvent.KEYCODE_STAR to "*",
-        KeyEvent.KEYCODE_POUND to "#",
-        KeyEvent.KEYCODE_DEL to "CLR",
-        KeyEvent.KEYCODE_SHIFT_LEFT to "SOFT_L",
-        KeyEvent.KEYCODE_SHIFT_RIGHT to "SOFT_R",
-        KeyEvent.KEYCODE_F1 to "CALL",
-        KeyEvent.KEYCODE_F2 to "HANGUP",
-        // 게임패드 버튼 (iOS GCController 매핑과 동일: A→OK, B→CLR, X→*, Y→#, 숄더→소프트키)
-        KeyEvent.KEYCODE_BUTTON_A to "OK",
-        KeyEvent.KEYCODE_BUTTON_B to "CLR",
-        KeyEvent.KEYCODE_BUTTON_X to "*",
-        KeyEvent.KEYCODE_BUTTON_Y to "#",
-        KeyEvent.KEYCODE_BUTTON_L1 to "SOFT_L",
-        KeyEvent.KEYCODE_BUTTON_R1 to "SOFT_R",
-    )
+    /** 눌린 하드웨어 입력 → 그것이 누른 휴대폰 키. 놓을 때는 누를 때의 키를 놓는다 (그사이 지정이 바뀌어도) */
+    private val heldSources = mutableMapOf<Any, String>()
+
+    /** 휴대폰 키마다 누르고 있는 입력 수 — 두 입력이 같은 키를 누르면 둘 다 놓을 때 키를 뗀다 */
+    private val keyHolds = mutableMapOf<String, Int>()
+
+    private fun pressSource(source: Any, key: String) {
+        if (source in heldSources) return
+        heldSources[source] = key
+        val count = keyHolds[key] ?: 0
+        keyHolds[key] = count + 1
+        if (count == 0) WipiNative.nativeKeyDown(key) // 키 반복은 Rust 쪽에서 처리
+    }
+
+    private fun releaseSource(source: Any): Boolean {
+        val key = heldSources.remove(source) ?: return false
+        val count = keyHolds[key] ?: 1
+        if (count <= 1) {
+            keyHolds.remove(key)
+            WipiNative.nativeKeyUp(key)
+        } else {
+            keyHolds[key] = count - 1
+        }
+        return true
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val capture = KeyCapture.listener
+        if (capture != null && ButtonMap.assignable(event.keyCode)) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) capture(event.keyCode)
+            return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         if (!emulatorActive) return super.onKeyDown(keyCode, event)
-        val key = hardwareKeyMap[keyCode] ?: return super.onKeyDown(keyCode, event)
-        if (event.repeatCount == 0) WipiNative.nativeKeyDown(key) // 키 반복은 Rust 쪽에서 처리
+        val key = settings.buttonMap[keyCode] ?: return super.onKeyDown(keyCode, event)
+        pressSource(keyCode, key)
         return true
     }
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
-        if (!emulatorActive) return super.onKeyUp(keyCode, event)
-        val key = hardwareKeyMap[keyCode] ?: return super.onKeyUp(keyCode, event)
-        WipiNative.nativeKeyUp(key)
-        return true
+        if (releaseSource(keyCode)) return true
+        if (emulatorActive && keyCode in settings.buttonMap) return true
+        return super.onKeyUp(keyCode, event)
     }
 
     /** 게임패드 왼쪽 스틱 → 방향키 (iOS GCController leftThumbstick 매핑과 동일, 임계값 0.5) */
-    private val stickPressed = mutableSetOf<String>()
-
     override fun onGenericMotionEvent(event: MotionEvent): Boolean {
         if (!emulatorActive || event.source and InputDevice.SOURCE_JOYSTICK == 0) {
             return super.onGenericMotionEvent(event)
@@ -307,13 +298,7 @@ class MainActivity : ComponentActivity() {
         val y = event.getAxisValue(MotionEvent.AXIS_Y)
 
         fun update(key: String, active: Boolean) {
-            if (active && key !in stickPressed) {
-                stickPressed += key
-                WipiNative.nativeKeyDown(key)
-            } else if (!active && key in stickPressed) {
-                stickPressed -= key
-                WipiNative.nativeKeyUp(key)
-            }
+            if (active) pressSource("stick:$key", key) else releaseSource("stick:$key")
         }
         update("LEFT", x < -0.5f)
         update("RIGHT", x > 0.5f)

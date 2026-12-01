@@ -88,3 +88,16 @@
 "cheat_write" = "Write";
 "cheat_freeze" = "Freeze";
 "cheat_current" = "now %@";
+
+"settings_controls" = "Controller and keyboard";
+"controls_title" = "Buttons";
+"controls_footer" = "Tap a phone key, then press a keyboard key or controller button to use for it. A button can press only one phone key. The left stick always moves.";
+"controls_none" = "Not assigned";
+"controls_reset" = "Reset to defaults";
+"controls_press" = "Press a button for %@";
+"controls_current" = "Now: %@";
+"controls_clear" = "Clear";
+"phone_key_soft_left" = "Left soft key";
+"phone_key_soft_right" = "Right soft key";
+"phone_key_call" = "Call";
+"phone_key_hangup" = "End";

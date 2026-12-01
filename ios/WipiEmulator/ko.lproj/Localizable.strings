@@ -88,3 +88,16 @@
 "cheat_write" = "쓰기";
 "cheat_freeze" = "고정";
 "cheat_current" = "현재 %@";
+
+"settings_controls" = "컨트롤러·키보드";
+"controls_title" = "버튼 지정";
+"controls_footer" = "휴대폰 키를 누른 뒤, 그 키로 쓸 키보드 키나 컨트롤러 버튼을 누르세요. 버튼 하나는 휴대폰 키 하나만 누릅니다. 왼쪽 스틱은 항상 방향키입니다.";
+"controls_none" = "지정 안 됨";
+"controls_reset" = "기본값으로 되돌리기";
+"controls_press" = "%@에 쓸 버튼을 누르세요";
+"controls_current" = "지금: %@";
+"controls_clear" = "지우기";
+"phone_key_soft_left" = "왼쪽 소프트키";
+"phone_key_soft_right" = "오른쪽 소프트키";
+"phone_key_call" = "통화";
+"phone_key_hangup" = "종료";

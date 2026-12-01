@@ -91,4 +91,17 @@
     <string name="cheat_write">쓰기</string>
     <string name="cheat_freeze">고정</string>
     <string name="cheat_current">현재 %1$s</string>
+    <string name="settings_controls">컨트롤러·키보드</string>
+    <string name="settings_controls_desc">휴대폰 키마다 쓸 버튼을 정합니다</string>
+    <string name="controls_title">버튼 지정</string>
+    <string name="controls_footer">휴대폰 키를 누른 뒤, 그 키로 쓸 키보드 키나 컨트롤러 버튼을 누르세요. 버튼 하나는 휴대폰 키 하나만 누릅니다. 왼쪽 스틱은 항상 방향키입니다.</string>
+    <string name="controls_none">지정 안 됨</string>
+    <string name="controls_reset">기본값으로 되돌리기</string>
+    <string name="controls_press">%1$s에 쓸 버튼을 누르세요</string>
+    <string name="controls_current">지금: %1$s</string>
+    <string name="controls_clear">지우기</string>
+    <string name="phone_key_soft_left">왼쪽 소프트키</string>
+    <string name="phone_key_soft_right">오른쪽 소프트키</string>
+    <string name="phone_key_call">통화</string>
+    <string name="phone_key_hangup">종료</string>
 </resources>

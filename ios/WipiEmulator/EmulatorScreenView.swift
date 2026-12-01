@@ -21,7 +21,6 @@ struct EmulatorScreenView: View {
     @State private var frame: CGImage?
     @State private var pixelBuffer = [UInt8](repeating: 0, count: WipiCore.frameByteCount)
     @State private var haptics = Haptics()
-    @State private var controllerInput = ControllerInput()
     @State private var showSettings = false
     @State private var paused = false
     /// 게임이 요청한 문자 입력 (입력 창에 처음 채운 문자열). 답할 때까지 다음 요청을 가져오지 않는다
@@ -113,7 +112,7 @@ struct EmulatorScreenView: View {
             AudioSession.activate()
             applyVolume()
             WipiCore.setSpeed(percent: gameSpeed)
-            controllerInput.start()
+            ControllerInput.shared.active = true
         }
         .onChange(of: gameSpeed) { WipiCore.setSpeed(percent: $0) }
         .onChange(of: soundEnabled) { _ in applyVolume() }
@@ -122,7 +121,7 @@ struct EmulatorScreenView: View {
         .onDisappear {
             UIApplication.shared.isIdleTimerDisabled = false
             AudioSession.deactivate()
-            controllerInput.stop()
+            ControllerInput.shared.active = false
         }
         .onChange(of: scenePhase) { phase in
             // 백그라운드로 나가면 일시정지. 복귀해도 자동 재개하지 않고

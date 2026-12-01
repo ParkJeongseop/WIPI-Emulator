@@ -88,6 +88,11 @@ struct SettingsView: View {
                     Picker("settings_keypad_size", selection: $keypadSize) {
                         ForEach(KeypadSize.allCases) { Text($0.label).tag($0) }
                     }
+                    NavigationLink {
+                        ControlsView()
+                    } label: {
+                        Label("settings_controls", systemImage: "gamecontroller")
+                    }
                 } header: {
                     Text("settings_keypad_header")
                 } footer: {
