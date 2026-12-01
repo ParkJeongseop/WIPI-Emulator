@@ -19,6 +19,7 @@ struct ControlsView: View {
                             Text(assignedText(key)).foregroundStyle(.secondary)
                         }
                     }
+                    .tint(.primary)
                 }
             } footer: {
                 Text("controls_footer")
