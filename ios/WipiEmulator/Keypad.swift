@@ -24,6 +24,45 @@ enum KeypadLayout: String, CaseIterable, Identifiable {
     }
 }
 
+/// 게임 화면 크기 (rawValue가 저장 형식)
+enum ScreenScale: String, CaseIterable, Identifiable {
+    /// 태블릿에서는 선명하게, 휴대폰에서는 꽉 채우기
+    case auto
+    /// 들어가는 가장 큰 배율 (정수가 아니면 픽셀 크기가 고르지 않다)
+    case fill
+    /// 들어가는 가장 큰 정수 배율 — 모든 픽셀이 같은 크기
+    case sharp
+    /// 정수 배율에서 한 단계 아래
+    case small
+
+    var id: String { rawValue }
+
+    var label: LocalizedStringKey {
+        switch self {
+        case .auto: "screen_scale_auto"
+        case .fill: "screen_scale_fill"
+        case .sharp: "screen_scale_sharp"
+        case .small: "screen_scale_small"
+        }
+    }
+
+    /// width×height 포인트 영역에 게임 화면을 그릴 때 게임 픽셀 하나의 크기(포인트).
+    /// 정수 배율은 기기 픽셀 기준이라 pixelsPerPoint(화면 배율)를 곱해 계산한다. large는 자동이 선명하게를 고를지.
+    func pointsPerPixel(width: CGFloat, height: CGFloat, pixelsPerPoint: CGFloat, large: Bool) -> CGFloat {
+        let fit = min(width * pixelsPerPoint / CGFloat(WipiCore.screenWidth), height * pixelsPerPoint / CGFloat(WipiCore.screenHeight))
+        guard fit >= 1 else { return max(fit, 0) / pixelsPerPoint }
+        let whole = fit.rounded(.down)
+        let devicePixels: CGFloat = switch self {
+        case .auto: large ? whole : fit
+        case .fill: fit
+        case .sharp: whole
+        case .small: max(1, whole - 1)
+        }
+
+        return devicePixels / pixelsPerPoint
+    }
+}
+
 enum KeypadSize: String, CaseIterable, Identifiable {
     case small, normal, large
 

@@ -105,4 +105,10 @@
     <string name="phone_key_soft_right">Right soft key</string>
     <string name="phone_key_call">Call</string>
     <string name="phone_key_hangup">End</string>
+    <string name="settings_screen_scale">Game screen size</string>
+    <string name="settings_screen_scale_footer">Sharp enlarges the game by a whole number so every pixel is the same size; Smaller draws it one step below that. Auto fills the screen on phones and uses Sharp on tablets.</string>
+    <string name="screen_scale_auto">Auto</string>
+    <string name="screen_scale_fill">Fill</string>
+    <string name="screen_scale_sharp">Sharp</string>
+    <string name="screen_scale_small">Smaller</string>
 </resources>

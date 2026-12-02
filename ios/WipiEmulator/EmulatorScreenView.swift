@@ -34,6 +34,8 @@ struct EmulatorScreenView: View {
     @AppStorage(SettingsKey.midiVolume) private var midiVolume = 1.0
     @AppStorage(SettingsKey.showPerformance) private var showPerformance = false
     @AppStorage(SettingsKey.gameSpeed) private var gameSpeed = 100
+    @AppStorage(SettingsKey.screenScale) private var screenScale = ScreenScale.auto
+    @Environment(\.displayScale) private var displayScale
 
     // 성능 표시: 화면에 새로 나간 프레임을 세어 1초마다 FPS로 표시
     @State private var performanceText = ""
@@ -47,23 +49,34 @@ struct EmulatorScreenView: View {
     var body: some View {
         // 기기 방향이 아니라 쓸 수 있는 영역의 비율로 배치를 고른다 — iPhone 가로·iPad·Split View가 한 경로
         GeometryReader { geometry in
-            let screenWidth = geometry.size.height * CGFloat(WipiCore.screenWidth) / CGFloat(WipiCore.screenHeight)
+            // 짧은 변이 600 이상이면 태블릿으로 보고 자동이 선명하게를 고른다. 휴대폰은 배율이 작아(가로 약 3배)
+            // 정수로 내리면 화면이 크게 줄어서 꽉 채운다
+            let large = min(geometry.size.width, geometry.size.height) >= 600
+            // 가로 배치의 게임 화면: 높이에 맞춰 설정한 크기로
+            let sidePixel = screenScale.pointsPerPixel(
+                width: geometry.size.width, height: geometry.size.height, pixelsPerPoint: displayScale, large: large
+            )
+            let screenWidth = CGFloat(WipiCore.screenWidth) * sidePixel
             let sideWidth = (geometry.size.width - screenWidth) / 2
             if sideWidth >= minSidePanelWidth {
-                // 가로: 게임 화면을 가운데 최대 높이로, 방향키와 숫자키를 양옆에.
+                // 가로: 게임 화면을 가운데에, 방향키와 숫자키를 양옆에.
                 // 패널 위쪽은 성능 표시·일시정지·설정 아이콘 자리
                 HStack(spacing: 0) {
                     SideKeypad(haptics: haptics, left: true)
                         .padding(EdgeInsets(top: 48, leading: 8, bottom: 8, trailing: 8))
-                    screen
+                    screen(pointsPerPixel: sidePixel)
                         .frame(width: screenWidth)
                     SideKeypad(haptics: haptics, left: false)
                         .padding(EdgeInsets(top: 48, leading: 8, bottom: 8, trailing: 8))
                 }
             } else {
                 VStack(spacing: 0) {
-                    screen
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    GeometryReader { area in
+                        screen(pointsPerPixel: screenScale.pointsPerPixel(
+                            width: area.size.width, height: area.size.height, pixelsPerPoint: displayScale, large: large
+                        ))
+                        .frame(width: area.size.width, height: area.size.height)
+                    }
                     // 넓은 세로 화면(iPad)에서는 키패드가 끝까지 늘어나지 않게 폭을 제한한다
                     Keypad(haptics: haptics)
                         .frame(maxWidth: maxKeypadWidth)
@@ -213,15 +226,16 @@ struct EmulatorScreenView: View {
         )
     }
 
+    /// 게임 화면. pointsPerPixel은 게임 픽셀 하나의 크기 (ScreenScale.pointsPerPixel)
     @ViewBuilder
-    private var screen: some View {
+    private func screen(pointsPerPixel: CGFloat) -> some View {
         if let frame {
             Image(decorative: frame, scale: 1)
                 .resizable()
                 .interpolation(.none)
-                .aspectRatio(
-                    CGFloat(WipiCore.screenWidth) / CGFloat(WipiCore.screenHeight),
-                    contentMode: .fit
+                .frame(
+                    width: CGFloat(WipiCore.screenWidth) * pointsPerPixel,
+                    height: CGFloat(WipiCore.screenHeight) * pointsPerPixel
                 )
         } else {
             Text("emulator_loading")

@@ -73,6 +73,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.font.FontFamily
@@ -396,16 +397,17 @@ class MainActivity : ComponentActivity() {
         // targetSdk 35+는 edge-to-edge가 강제라, 시스템 바 영역을 비워 두지 않으면 게임 화면 윗줄이
         // 상태바 밑으로, 키패드 아랫줄이 제스처 바 밑으로 들어간다.
         Box(modifier = Modifier.fillMaxSize().background(Color(0xFF202020)).systemBarsPadding()) {
-            // 화면 영역 — ContentScale.Fit이 영역 안에서 레터박스 (키패드 침범 없음)
-            val screen: @Composable (Modifier) -> Unit = { modifier ->
+            val density = LocalDensity.current
+            // 게임 화면 — 게임 픽셀 하나를 pixel(px) 크기로, 영역 가운데에 (ScreenScale.pixelSize)
+            val screen: @Composable (Modifier, Float) -> Unit = { modifier, pixel ->
                 Box(modifier = modifier, contentAlignment = Alignment.Center) {
                     frame?.let {
                         Image(
                             bitmap = it,
                             contentDescription = null,
-                            contentScale = ContentScale.Fit,
+                            contentScale = ContentScale.FillBounds,
                             filterQuality = FilterQuality.None,
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = with(density) { Modifier.size((SCREEN_WIDTH * pixel).toDp(), (SCREEN_HEIGHT * pixel).toDp()) },
                         )
                     } ?: Text(stringResource(R.string.emulator_loading), color = Color.White)
                 }
@@ -413,7 +415,12 @@ class MainActivity : ComponentActivity() {
 
             // 기기 방향이 아니라 쓸 수 있는 영역의 비율로 배치를 고른다 — 휴대폰 가로·태블릿·화면 분할이 한 경로
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                val screenWidth = maxHeight * SCREEN_WIDTH / SCREEN_HEIGHT
+                // 짧은 변이 600dp 이상이면 태블릿으로 보고 자동이 선명하게를 고른다. 휴대폰은 배율이 작아(가로 약 3배)
+                // 정수로 내리면 화면이 크게 줄어서 꽉 채운다
+                val large = minOf(maxWidth, maxHeight) >= 600.dp
+                // 가로 배치의 게임 화면: 높이에 맞춰 설정한 크기로
+                val sidePixel = settings.screenScale.pixelSize(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat(), large)
+                val screenWidth = with(density) { (SCREEN_WIDTH * sidePixel).toDp() }
                 val sideWidth = (maxWidth - screenWidth) / 2
                 if (sideWidth >= MIN_SIDE_PANEL_WIDTH) {
                     // 가로: 게임 화면을 가운데 최대 높이로, 방향키와 숫자키를 양옆에
@@ -426,7 +433,7 @@ class MainActivity : ComponentActivity() {
                             // 위쪽은 성능 표시·일시정지·설정 아이콘 자리
                             modifier = Modifier.weight(1f).fillMaxHeight().padding(start = 8.dp, end = 8.dp, top = 48.dp, bottom = 8.dp),
                         )
-                        screen(Modifier.width(screenWidth).fillMaxHeight())
+                        screen(Modifier.width(screenWidth).fillMaxHeight(), sidePixel)
                         SideKeypad(
                             layout = settings.keypadLayout,
                             size = settings.keypadSize,
@@ -437,7 +444,10 @@ class MainActivity : ComponentActivity() {
                     }
                 } else {
                     Column(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-                        screen(Modifier.fillMaxWidth().weight(1f))
+                        BoxWithConstraints(modifier = Modifier.fillMaxWidth().weight(1f)) {
+                            val pixel = settings.screenScale.pixelSize(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat(), large)
+                            screen(Modifier.fillMaxSize(), pixel)
+                        }
                         // 넓은 세로 화면(태블릿)에서는 키패드가 끝까지 늘어나지 않게 폭을 제한한다
                         Keypad(
                             layout = settings.keypadLayout,

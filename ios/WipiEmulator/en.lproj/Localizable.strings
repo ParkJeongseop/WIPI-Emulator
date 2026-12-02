@@ -102,3 +102,10 @@
 "phone_key_call" = "Call";
 "phone_key_hangup" = "End";
 "cheat_width_auto" = "Auto";
+"settings_screen_header" = "Screen";
+"settings_screen_scale" = "Game screen size";
+"settings_screen_scale_footer" = "Sharp enlarges the game by a whole number so every pixel is the same size; Smaller draws it one step below that. Auto fills the screen on phones and uses Sharp on tablets.";
+"screen_scale_auto" = "Auto";
+"screen_scale_fill" = "Fill";
+"screen_scale_sharp" = "Sharp";
+"screen_scale_small" = "Smaller";

@@ -92,6 +92,16 @@ class Settings(context: Context) {
             prefs.edit { putString("keypadLayout", value.name) }
         }
 
+    private val screenScaleState = mutableStateOf(
+        ScreenScale.entries.firstOrNull { it.name == prefs.getString("screenScale", null) } ?: ScreenScale.Auto,
+    )
+    var screenScale: ScreenScale
+        get() = screenScaleState.value
+        set(value) {
+            screenScaleState.value = value
+            prefs.edit { putString("screenScale", value.name) }
+        }
+
     private val keypadSizeState = mutableStateOf(
         KeypadSize.entries.firstOrNull { it.name == prefs.getString("keypadSize", null) } ?: KeypadSize.Normal,
     )
@@ -135,6 +145,34 @@ enum class KeypadLayout(val labelRes: Int) {
 
     /** Gamepad의 좌우 반전 (방향키 오른쪽) */
     GamepadMirrored(R.string.keypad_layout_gamepad_mirrored),
+}
+
+/** 게임 화면 크기 (iOS ScreenScale과 같은 규칙) */
+enum class ScreenScale(val labelRes: Int) {
+    /** 태블릿에서는 선명하게, 휴대폰에서는 꽉 채우기 */
+    Auto(R.string.screen_scale_auto),
+    /** 들어가는 가장 큰 배율 (정수가 아니면 픽셀 크기가 고르지 않다) */
+    Fill(R.string.screen_scale_fill),
+    /** 들어가는 가장 큰 정수 배율 — 모든 픽셀이 같은 크기 */
+    Sharp(R.string.screen_scale_sharp),
+    /** 정수 배율에서 한 단계 아래 */
+    Small(R.string.screen_scale_small);
+
+    /**
+     * width×height 영역(px)에 게임 화면을 그릴 때 게임 픽셀 하나의 크기(px). 정수 배율은 기기 픽셀 기준이다.
+     * large는 자동이 선명하게를 고를지.
+     */
+    fun pixelSize(width: Float, height: Float, large: Boolean): Float {
+        val fit = minOf(width / SCREEN_WIDTH, height / SCREEN_HEIGHT)
+        if (fit < 1f) return maxOf(fit, 0f)
+        val whole = kotlin.math.floor(fit)
+        return when (this) {
+            Auto -> if (large) whole else fit
+            Fill -> fit
+            Sharp -> whole
+            Small -> maxOf(1f, whole - 1f)
+        }
+    }
 }
 
 enum class KeypadSize(val labelRes: Int, val keyHeight: Int) {
@@ -357,6 +395,14 @@ private fun SettingsPage(
                 selected = settings.keypadLayout,
                 label = { stringResource(it.labelRes) },
                 onSelect = { settings.keypadLayout = it },
+            )
+            ChoiceItem(
+                title = stringResource(R.string.settings_screen_scale),
+                description = stringResource(R.string.settings_screen_scale_footer),
+                options = ScreenScale.entries,
+                selected = settings.screenScale,
+                label = { stringResource(it.labelRes) },
+                onSelect = { settings.screenScale = it },
             )
             ChoiceItem(
                 title = stringResource(R.string.settings_keypad_size),

@@ -14,6 +14,7 @@ enum SettingsKey {
     static let showPerformance = "showPerformance"
     static let keypadLayout = "keypadLayout"
     static let keypadSize = "keypadSize"
+    static let screenScale = "screenScale"
     static let gameSpeed = "gameSpeed"
 }
 
@@ -35,6 +36,7 @@ struct SettingsView: View {
     @AppStorage(SettingsKey.showPerformance) private var showPerformance = false
     @AppStorage(SettingsKey.keypadLayout) private var keypadLayout = KeypadLayout.phone
     @AppStorage(SettingsKey.keypadSize) private var keypadSize = KeypadSize.normal
+    @AppStorage(SettingsKey.screenScale) private var screenScale = ScreenScale.auto
     @AppStorage(SettingsKey.gameSpeed) private var gameSpeed = 100
 
     @Environment(\.dismiss) private var dismiss
@@ -79,6 +81,16 @@ struct SettingsView: View {
                     Text("settings_vibration_header")
                 } footer: {
                     Text("settings_vibration_footer")
+                }
+
+                Section {
+                    Picker("settings_screen_scale", selection: $screenScale) {
+                        ForEach(ScreenScale.allCases) { Text($0.label).tag($0) }
+                    }
+                } header: {
+                    Text("settings_screen_header")
+                } footer: {
+                    Text("settings_screen_scale_footer")
                 }
 
                 Section {

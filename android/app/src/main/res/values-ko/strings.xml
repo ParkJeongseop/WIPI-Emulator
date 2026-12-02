@@ -105,4 +105,10 @@
     <string name="phone_key_soft_right">오른쪽 소프트키</string>
     <string name="phone_key_call">통화</string>
     <string name="phone_key_hangup">종료</string>
+    <string name="settings_screen_scale">게임 화면 크기</string>
+    <string name="settings_screen_scale_footer">선명하게는 게임 화면을 정수 배율로 키워 모든 픽셀을 같은 크기로 그립니다. 작게는 그보다 한 단계 작게 그립니다. 자동은 휴대폰에서는 꽉 채우고, 태블릿에서는 선명하게 그립니다.</string>
+    <string name="screen_scale_auto">자동</string>
+    <string name="screen_scale_fill">꽉 채우기</string>
+    <string name="screen_scale_sharp">선명하게</string>
+    <string name="screen_scale_small">작게</string>
 </resources>
