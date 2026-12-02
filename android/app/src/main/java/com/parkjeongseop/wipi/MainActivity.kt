@@ -19,6 +19,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -29,6 +30,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -393,12 +396,9 @@ class MainActivity : ComponentActivity() {
         // targetSdk 35+는 edge-to-edge가 강제라, 시스템 바 영역을 비워 두지 않으면 게임 화면 윗줄이
         // 상태바 밑으로, 키패드 아랫줄이 제스처 바 밑으로 들어간다.
         Box(modifier = Modifier.fillMaxSize().background(Color(0xFF202020)).systemBarsPadding()) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                // 화면 영역 — ContentScale.Fit이 영역 안에서 레터박스 (키패드 침범 없음)
-                Box(
-                    modifier = Modifier.fillMaxWidth().weight(1f),
-                    contentAlignment = Alignment.Center,
-                ) {
+            // 화면 영역 — ContentScale.Fit이 영역 안에서 레터박스 (키패드 침범 없음)
+            val screen: @Composable (Modifier) -> Unit = { modifier ->
+                Box(modifier = modifier, contentAlignment = Alignment.Center) {
                     frame?.let {
                         Image(
                             bitmap = it,
@@ -409,13 +409,44 @@ class MainActivity : ComponentActivity() {
                         )
                     } ?: Text(stringResource(R.string.emulator_loading), color = Color.White)
                 }
+            }
 
-                Keypad(
-                    layout = settings.keypadLayout,
-                    size = settings.keypadSize,
-                    hapticsEnabled = settings.keypadHaptics,
-                    modifier = Modifier.fillMaxWidth().padding(8.dp),
-                )
+            // 기기 방향이 아니라 쓸 수 있는 영역의 비율로 배치를 고른다 — 휴대폰 가로·태블릿·화면 분할이 한 경로
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                val screenWidth = maxHeight * SCREEN_WIDTH / SCREEN_HEIGHT
+                val sideWidth = (maxWidth - screenWidth) / 2
+                if (sideWidth >= MIN_SIDE_PANEL_WIDTH) {
+                    // 가로: 게임 화면을 가운데 최대 높이로, 방향키와 숫자키를 양옆에
+                    Row(modifier = Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                        SideKeypad(
+                            layout = settings.keypadLayout,
+                            size = settings.keypadSize,
+                            hapticsEnabled = settings.keypadHaptics,
+                            left = true,
+                            // 위쪽은 성능 표시·일시정지·설정 아이콘 자리
+                            modifier = Modifier.weight(1f).fillMaxHeight().padding(start = 8.dp, end = 8.dp, top = 48.dp, bottom = 8.dp),
+                        )
+                        screen(Modifier.width(screenWidth).fillMaxHeight())
+                        SideKeypad(
+                            layout = settings.keypadLayout,
+                            size = settings.keypadSize,
+                            hapticsEnabled = settings.keypadHaptics,
+                            left = false,
+                            modifier = Modifier.weight(1f).fillMaxHeight().padding(start = 8.dp, end = 8.dp, top = 48.dp, bottom = 8.dp),
+                        )
+                    }
+                } else {
+                    Column(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                        screen(Modifier.fillMaxWidth().weight(1f))
+                        // 넓은 세로 화면(태블릿)에서는 키패드가 끝까지 늘어나지 않게 폭을 제한한다
+                        Keypad(
+                            layout = settings.keypadLayout,
+                            size = settings.keypadSize,
+                            hapticsEnabled = settings.keypadHaptics,
+                            modifier = Modifier.widthIn(max = MAX_KEYPAD_WIDTH).fillMaxWidth().padding(8.dp),
+                        )
+                    }
+                }
             }
 
             // 좌상단: 성능 표시 (설정에서 켠 경우)
@@ -704,6 +735,37 @@ private val DPAD_ROWS = listOf(
 )
 
 private val KEY_SPACING = 4.dp
+
+/** 가로 배치에서 게임 화면 한쪽 옆에 남아야 하는 최소 폭 — 이보다 좁으면 세로 배치(게임 화면 아래 키패드)로 그린다 */
+private val MIN_SIDE_PANEL_WIDTH = 150.dp
+
+/** 세로 배치에서 키패드의 최대 폭 — 태블릿에서 키가 옆으로 길게 늘어나지 않게 */
+private val MAX_KEYPAD_WIDTH = 480.dp
+
+// 가로 배치의 양옆 패널: 기능 키 두 개 + 방향키 / 숫자키
+private val SIDE_DPAD_TOP_ROW = listOf(listOf("SOFT_L" to "◁", "CALL" to "📞"))
+private val SIDE_NUMBER_TOP_ROW = listOf(listOf("CLR" to "CLR", "SOFT_R" to "▷"))
+
+/**
+ * 가로 배치의 한쪽 패널. 방향키 쪽은 기능 키 한 줄 + 방향키 3줄, 숫자 쪽은 기능 키 한 줄 + 숫자 4줄.
+ * 좌우 반전 배치면 양쪽이 바뀐다. 키는 정사각형에 가깝게, 패널 폭과 높이 중 좁은 쪽에 맞춰 크기를 정한다.
+ */
+@Composable
+fun SideKeypad(layout: KeypadLayout, size: KeypadSize, hapticsEnabled: Boolean, left: Boolean, modifier: Modifier = Modifier) {
+    val dpad = left != (layout == KeypadLayout.GamepadMirrored)
+    BoxWithConstraints(modifier = modifier, contentAlignment = Alignment.Center) {
+        // 숫자 쪽 기준(5줄)으로 키 한 칸을 정해 양쪽 키 크기를 맞춘다
+        val byWidth = (maxWidth - KEY_SPACING * 2) / 3
+        val byHeight = (maxHeight - KEY_SPACING * 4) / 5
+        val key = minOf(byWidth, byHeight, size.keyHeight.dp * 1.6f)
+        val gridWidth = key * 3 + KEY_SPACING * 2
+        Column(verticalArrangement = Arrangement.spacedBy(KEY_SPACING), modifier = Modifier.width(gridWidth)) {
+            KeyGrid(if (dpad) SIDE_DPAD_TOP_ROW else SIDE_NUMBER_TOP_ROW, hapticsEnabled, Modifier.fillMaxWidth().height(key))
+            val rows = if (dpad) DPAD_ROWS else NUMBER_ROWS
+            KeyGrid(rows, hapticsEnabled, Modifier.fillMaxWidth().height(key * rows.size + KEY_SPACING * (rows.size - 1)))
+        }
+    }
+}
 
 @Composable
 fun Keypad(layout: KeypadLayout, size: KeypadSize, hapticsEnabled: Boolean, modifier: Modifier = Modifier) {

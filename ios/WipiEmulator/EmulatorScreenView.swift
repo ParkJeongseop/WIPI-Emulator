@@ -45,14 +45,31 @@ struct EmulatorScreenView: View {
     private let timer = Timer.publish(every: 1.0 / 60.0, on: .main, in: .common).autoconnect()
 
     var body: some View {
-        VStack(spacing: 0) {
-            GeometryReader { _ in
-                screen
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // 기기 방향이 아니라 쓸 수 있는 영역의 비율로 배치를 고른다 — iPhone 가로·iPad·Split View가 한 경로
+        GeometryReader { geometry in
+            let screenWidth = geometry.size.height * CGFloat(WipiCore.screenWidth) / CGFloat(WipiCore.screenHeight)
+            let sideWidth = (geometry.size.width - screenWidth) / 2
+            if sideWidth >= minSidePanelWidth {
+                // 가로: 게임 화면을 가운데 최대 높이로, 방향키와 숫자키를 양옆에.
+                // 패널 위쪽은 성능 표시·일시정지·설정 아이콘 자리
+                HStack(spacing: 0) {
+                    SideKeypad(haptics: haptics, left: true)
+                        .padding(EdgeInsets(top: 48, leading: 8, bottom: 8, trailing: 8))
+                    screen
+                        .frame(width: screenWidth)
+                    SideKeypad(haptics: haptics, left: false)
+                        .padding(EdgeInsets(top: 48, leading: 8, bottom: 8, trailing: 8))
+                }
+            } else {
+                VStack(spacing: 0) {
+                    screen
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    // 넓은 세로 화면(iPad)에서는 키패드가 끝까지 늘어나지 않게 폭을 제한한다
+                    Keypad(haptics: haptics)
+                        .frame(maxWidth: maxKeypadWidth)
+                        .padding(8)
+                }
             }
-
-            Keypad(haptics: haptics)
-                .padding(8)
         }
         .background(Color(red: 0.125, green: 0.125, blue: 0.125))
         .overlay(alignment: .topTrailing) {

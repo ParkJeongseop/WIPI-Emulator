@@ -358,6 +358,16 @@ iOS 타깃/폴더 WieApp → **WipiEmulator** (WieCore→WipiCore, 스킴/앱 �
 - 검증: `cargo test -p wipi_core`(게임 시계·치트), headless 속도 50/100/300% → changed 10/19/47, Android AVD와 iOS 시뮬레이터(iPhone Duo)에서
   데모로 레이아웃 3종·크기·3× 속도·검색 → 좁히기(1개) → 저장 → 고정 → 재시작 후 복원(고정 꺼짐)까지 확인. 실기기는 미검증.
 
+## 대화면·가로 레이아웃 (2026-12-02)
+- iOS `TARGETED_DEVICE_FAMILY` 1,2(iPad 네이티브), iPhone 세로·가로, iPad 네 방향(Split View·Stage Manager 크기 변경을 받으려면 필수).
+  Android는 `screenOrientation` 제거, `configChanges`에 `screenLayout|smallestScreenSize|density|uiMode`까지 — 빠지면 회전·접이식 펼침·화면 밀도 변경 때
+  액티비티가 다시 만들어져 **게임이 꺼지고 라이브러리로 돌아간다**(AVD `wm density`로 재현했었음).
+- 배치는 기기 방향이 아니라 **쓸 수 있는 영역의 비율**로 고른다: 게임 화면을 높이에 맞췄을 때 한쪽 옆이 150pt/dp 이상 남으면 가로 배치
+  (왼쪽 방향키 패널 = ◁·📞 + 방향키 3줄, 오른쪽 숫자 패널 = CLR·▷ + 숫자 4줄, 좌우 반전 설정이면 양쪽 교체, 패널 위 48 비움 = 아이콘 자리),
+  아니면 세로 배치(키패드 최대 폭 480). iOS `SideKeypad`(Keypad.swift) / Android `SideKeypad`(MainActivity.kt).
+- 검증: AVD 휴대폰 세로·가로(회전 중 게임 유지, 가로에서 ▶ 입력), `wm size 1600x2560 density 320` 태블릿 세로·가로, iPad Pro 11 시뮬레이터 세로·가로.
+  iPhone 가로는 iOS에서 같은 코드 경로지만 직접 보지는 않았다. ⚠️ iPad 시뮬레이터 하나에 스왑이 7GB 넘게 늘어 디스크가 바닥났다(158MB) — 쓰고 바로 끈다.
+
 ## ARM 실행 속도 — 휴대용 AOT 실행기 (2026-11-26)
 - 피드백 메일 4번(아이폰에서 프레임이 낮다)의 원인: 앱은 ARM을 한 명령어씩 해석(arm32_cpu, M2에서 약 87 MIPS)했고, 웹판은 wie의 AOT가
   타이틀 코드를 Wasm으로 번역해 브라우저 JIT로 돌린다. iOS는 실행 가능한 메모리를 만들 수 없어 Cranelift(`wie-core-arm-native`)를 쓸 수 없다.

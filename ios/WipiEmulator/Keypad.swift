@@ -72,6 +72,47 @@ private let dpadRows: [[Key?]] = [
 
 private let keySpacing: CGFloat = 4
 
+/// 가로 배치에서 게임 화면 한쪽 옆에 남아야 하는 최소 폭 — 이보다 좁으면 세로 배치(게임 화면 아래 키패드)로 그린다
+let minSidePanelWidth: CGFloat = 150
+
+/// 세로 배치에서 키패드의 최대 폭 — iPad에서 키가 옆으로 길게 늘어나지 않게
+let maxKeypadWidth: CGFloat = 480
+
+// 가로 배치의 양옆 패널: 기능 키 두 개 + 방향키 / 숫자키
+private let sideDpadTopRow: [[Key?]] = [[("SOFT_L", "◁"), ("CALL", "📞")]]
+private let sideNumberTopRow: [[Key?]] = [[("CLR", "CLR"), ("SOFT_R", "▷")]]
+
+/// 가로 배치의 한쪽 패널. 방향키 쪽은 기능 키 한 줄 + 방향키 3줄, 숫자 쪽은 기능 키 한 줄 + 숫자 4줄.
+/// 좌우 반전 배치면 양쪽이 바뀐다. 키는 정사각형에 가깝게, 패널 폭과 높이 중 좁은 쪽에 맞춰 크기를 정한다.
+/// Android MainActivity의 SideKeypad와 같은 구성.
+struct SideKeypad: View {
+    let haptics: Haptics
+    let left: Bool
+
+    @AppStorage(SettingsKey.keypadLayout) private var layout = KeypadLayout.phone
+    @AppStorage(SettingsKey.keypadSize) private var size = KeypadSize.normal
+
+    var body: some View {
+        GeometryReader { geometry in
+            // 숫자 쪽 기준(5줄)으로 키 한 칸을 정해 양쪽 키 크기를 맞춘다
+            let byWidth = (geometry.size.width - keySpacing * 2) / 3
+            let byHeight = (geometry.size.height - keySpacing * 4) / 5
+            let key = max(0, min(byWidth, byHeight, size.keyHeight * 1.6))
+            let dpad = left != (layout == .gamepadMirrored)
+            let rows = dpad ? dpadRows : numberRows
+
+            VStack(spacing: keySpacing) {
+                KeyGrid(rows: dpad ? sideDpadTopRow : sideNumberTopRow, haptics: haptics)
+                    .frame(height: key)
+                KeyGrid(rows: rows, haptics: haptics)
+                    .frame(height: key * CGFloat(rows.count) + keySpacing * CGFloat(rows.count - 1))
+            }
+            .frame(width: key * 3 + keySpacing * 2)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+}
+
 struct Keypad: View {
     let haptics: Haptics
 
